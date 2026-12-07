@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"reflect"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -558,7 +559,7 @@ func probeTimerEndpoint(address string) ([]PC, bool) {
 		return nil, false
 	}
 	if identity.TimerPort > 0 {
-		address = fmt.Sprintf("http://%s:%d", host, identity.TimerPort)
+		address = "http://" + net.JoinHostPort(host, strconv.Itoa(identity.TimerPort))
 	}
 	return identityPCs(address, identity), true
 }

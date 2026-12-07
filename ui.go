@@ -52,6 +52,7 @@ func startManagementService(listener net.Listener) {
 	observeLocalTimers()
 	if appConfig.Billing.Enabled {
 		startBillingSyncScheduler()
+		go startReconciliationChecks()
 		go watchStoppedSessions()
 	}
 	mux := http.NewServeMux()
@@ -171,10 +172,31 @@ func readPC(r *http.Request) (PC, error) {
 		return pc, errors.New("invalid JSON")
 	}
 	pc.Name = strings.TrimSpace(pc.Name)
-	if pc.Name == "" {
+	if pc.Name == "" && r.Method != http.MethodPost {
 		return pc, errors.New("name is required")
 	}
 	return pc, nil
+}
+
+func resolveRegistration(address string) (PC, error) {
+	normal, err := normalizeAddress(address)
+	if err != nil {
+		return PC{}, err
+	}
+	if excludedAddress(normal) {
+		return PC{}, errors.New("address is not eligible for timer discovery")
+	}
+	path := billingPath(normal)
+	timers, ok := probeTimerEndpoint(strings.TrimSuffix(normal, path))
+	if !ok {
+		return PC{}, errors.New("could not read FloatingTimer identity at that IP and timer port")
+	}
+	for _, timer := range timers {
+		if billingPath(timer.Address) == path && strings.TrimSpace(timer.Owner) != "" && timer.UIPort > 0 {
+			return timer, nil
+		}
+	}
+	return PC{}, errors.New("the requested timer or its dashboard port was not advertised")
 }
 
 func pcsHandler(w http.ResponseWriter, r *http.Request) {
@@ -202,6 +224,11 @@ func pcsHandler(w http.ResponseWriter, r *http.Request) {
 	pc, err := readPC(r)
 	if err != nil {
 		writeJSON(w, 400, map[string]string{"error": err.Error()})
+		return
+	}
+	pc, err = resolveRegistration(pc.Address)
+	if err != nil {
+		writeBillingError(w, err)
 		return
 	}
 	pc, status, err := store.edit("", pc, false)

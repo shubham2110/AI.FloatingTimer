@@ -5,6 +5,7 @@ package main
 import (
 	"fmt"
 	"net/http"
+	"strings"
 )
 
 // Countdown holds the timer behavior shared by the overlay and virtual timers.
@@ -37,15 +38,54 @@ func (c *Countdown) apply(action string, value int) {
 	}
 }
 
+type activeBillingStatus struct {
+	Active       bool   `json:"active"`
+	SessionID    string `json:"session_id,omitempty"`
+	Owner        string `json:"owner,omitempty"`
+	TimerPath    string `json:"timer_path,omitempty"`
+	StartedAt    string `json:"started_at,omitempty"`
+	UpdatedAt    string `json:"updated_at,omitempty"`
+	MultipleOpen bool   `json:"multiple_open,omitempty"`
+}
+
+func (s *BillingStore) publishActiveBillingStatus(sessions []Session) {
+	next := map[string]activeBillingStatus{}
+	for _, row := range sessions {
+		if row.Status != "open" || row.ID == "" || s.deviceID == "" || !strings.EqualFold(row.DeviceID, s.deviceID) {
+			continue
+		}
+		path := billingPath(row.PCAddress)
+		if path == "!invalid" {
+			continue
+		}
+		if prior, exists := next[path]; exists && prior.SessionID != row.ID {
+			next[path] = activeBillingStatus{Active: true, Owner: row.DeviceID, TimerPath: path, MultipleOpen: true}
+			continue
+		}
+		next[path] = activeBillingStatus{Active: true, SessionID: row.ID, Owner: row.DeviceID, TimerPath: path, StartedAt: row.StartedAt, UpdatedAt: row.UpdatedAt}
+	}
+	s.activeStatus.Store(&next)
+}
+
+func (s *BillingStore) timerBillingStatus(path string) *activeBillingStatus {
+	snapshot := s.activeStatus.Load()
+	if snapshot == nil {
+		return nil
+	}
+	status := (*snapshot)[path]
+	return &status
+}
+
 type TimerStatus struct {
-	ID                 string           `json:"id,omitempty"`
-	Name               string           `json:"name,omitempty"`
-	RemainingSeconds   int              `json:"remaining_seconds"`
-	IsRunning          bool             `json:"is_running"`
-	TimerStatus        string           `json:"timer_status"`
-	TimeUpVisible      bool             `json:"time_up_visible"`
-	SecondsUntilTimeUp *int             `json:"seconds_until_time_up"`
-	SpecialCommands    []SpecialCommand `json:"special_commands"`
+	BillingSession     *activeBillingStatus `json:"billing_session,omitempty"`
+	ID                 string               `json:"id,omitempty"`
+	Name               string               `json:"name,omitempty"`
+	RemainingSeconds   int                  `json:"remaining_seconds"`
+	IsRunning          bool                 `json:"is_running"`
+	TimerStatus        string               `json:"timer_status"`
+	TimeUpVisible      bool                 `json:"time_up_visible"`
+	SecondsUntilTimeUp *int                 `json:"seconds_until_time_up"`
+	SpecialCommands    []SpecialCommand     `json:"special_commands"`
 }
 
 func localTimerStatus() TimerStatus {
@@ -53,6 +93,7 @@ func localTimerStatus() TimerStatus {
 	status := state.Countdown.status("", configuredFriendlyName(), state.TimeUpVisible)
 	state.Unlock()
 	status.SpecialCommands = specialCommandLabels(appConfig.SpecialCommands)
+	status.BillingSession = billingStore.timerBillingStatus("")
 	return status
 }
 

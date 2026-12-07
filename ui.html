@@ -644,7 +644,7 @@
         </div>
       </div>
       <nav class="header-actions" aria-label="Main navigation">
-        <button type="button" onclick="showDashboard()">Dashboard</button>
+        <button type="button" onclick="showDashboard()">Dashboard</button><button id="reconcileNav" type="button" onclick="showPage('reconcilePage');refreshReconcile()">Force Sync</button>
         <div class="nav-group">
           <div class="nav-split">
             <button type="button" id="refreshButton" onclick="refreshNow()">Refresh</button>
@@ -960,6 +960,17 @@
           </div>
         </section>
       </section>
+      <section class="panel" id="reconcilePage" hidden>
+        <h2>Force Sync</h2>
+        <div class="row">
+          <button onclick="startReconcile(false,false,1)">Check today</button>
+          <button onclick="startReconcile(false,false,2)">Check last 2 days</button>
+          <button onclick="startReconcile(false,false,7)">Check last 7 days</button>
+          <button onclick="startReconcile(false,false,60)">Check last 60 days</button>
+          <button onclick="startReconcile(true)">Check full history</button>
+        </div>
+        <div class="row"><p id="reconcileMessage" role="status"></p><button id="applyReconcile" class="primary" hidden onclick="repairReconcile()">Apply repairs to reachable PCs</button></div><div id="reconcileResults"></div><div id="reconcileConflicts"></div>
+      </section>
       <section id="detail" hidden>
         <button onclick="showDashboard()">← Dashboard</button>
         <div class="layout" style="margin-top: 12px">
@@ -1110,6 +1121,8 @@
         </div>
         <p id="billEditorStatus" class="msg" role="status"></p>
         <div class="row">
+          <button type="button" onclick="recordOfflineDecision('close')">Close offline</button>
+          <button type="button" class="danger" onclick="recordOfflineDecision('delete')">Remove offline</button>
           <button type="button" class="danger" onclick="removeEditedBill(this)">Remove</button>
           <button type="button" onclick="$('billEditor').close()">Cancel</button>
           <button id="billEditorSave" class="primary" type="submit">Save bill</button>
@@ -1119,15 +1132,15 @@
     <dialog id="pcDialog">
       <form method="dialog" onsubmit="savePC(event)">
         <h2 id="dialogTitle">Add PC</h2>
-        <label for="name">Name</label>
+        <label for="name" id="pcNameLabel">Name</label>
         <input id="name" required style="width: 100%"
           placeholder="Gaming PC 1" />
         <label for="address">IP address or hostname</label>
         <input id="address" required style="width: 100%"
           placeholder="192.168.1.50" />
-        <p class="hint">Port 18081 is added automatically if omitted. For an
+        <p class="hint">The local timer port is used if omitted. For an
           on-behalf timer, append its ID, for example 192.168.1.50:18081/1.</p>
-        <label for="uiPort">UI / discovery port</label>
+        <label for="uiPort" id="pcUIPortLabel">UI / discovery port</label>
         <input id="uiPort" type="number" min="1" max="65535"
           placeholder="Default" style="width: 100%" />
         <div class="row" style="justify-content: flex-end; margin-top: 18px">
@@ -1875,7 +1888,7 @@
         } finally {button.disabled = false;}
       }
       function showPage(page) {
-        for (const id of ["dashboard", "detail", "billingReports", "adminBilling", "settingsPage"]) {
+        for (const id of ["dashboard", "detail", "billingReports", "adminBilling", "settingsPage", "reconcilePage"]) {
           $(id).hidden = id !== page;
         }
         closeNavMenus();
@@ -2073,6 +2086,16 @@
       function renderHostStatuses(address, poller, full = false) {
         for (const p of hostSystems(address)) renderCachedStatus(p.id, poller, full);
       }
+      const ownerSessionCheck=new Map();
+      async function refreshClosedSession(session){
+        const now=Date.now();
+        if(now-(ownerSessionCheck.get(session.id)||0)<10000)return;
+        ownerSessionCheck.set(session.id,now);
+        try{
+          const updated=await request("/api/sessions/"+encodeURIComponent(session.id)+"/status");
+          if(updated?.id===session.id&&["closed","removed"].includes(updated.status))await loadBilling();
+        }catch{}
+      }
       function renderCachedStatus(id, poller, full = false) {
         const p = pcs.find(p => p.id === id);
         if (!poller || !isActive(p) || hostAddress(p) !== poller.address) return;
@@ -2088,14 +2111,21 @@
         const className = "status " + (offline || !t || t.time_up_visible ? "alert" : t.is_running ? "running" : "paused");
         const time = $("dt-" + id), label = $("ds-" + id);
         if (time) time.textContent = t ? fmt(t.remaining_seconds) : "--:--:--";
-        const attention=!offline && !!t && t.remaining_seconds===0 && !!currentCardSession(p);
+        const localSession=currentCardSession(p);
+        const remoteSession=!offline?t?.billing_session:null;
+        if(full && localSession && remoteSession?.active===false)void refreshClosedSession(localSession);
+        const mismatch=remoteSession && (remoteSession.multiple_open || remoteSession.active!==!!localSession ||
+          (remoteSession.active && (remoteSession.session_id!==localSession?.id || remoteSession.updated_at!==localSession?.updated_at)));
+        const attention=!offline && !!t && t.remaining_seconds===0 && !!localSession;
         const tile=label?.closest?.(".dashboard-card");
-        tile?.classList?.toggle("needs-attention",attention);
-        if (label) { label.textContent = attention?"Timer at zero · Auto-close after 30s":text; label.className = className; }
+        tile?.classList?.toggle("needs-attention",attention||!!mismatch);
+        const display=mismatch?(remoteSession.multiple_open?"Multiple open bills · Check billing":remoteSession.active?"Active bill differs · Check Force Sync":"No active bill on timer · Check Force Sync"):
+          attention?"Timer at zero · Auto-close after 30s":text;
+        if (label) { label.textContent=display;label.className=className; }
         if (selected === id) {
           $("overlayControls").hidden = !!timerID(p);
           $("time").textContent = t ? fmt(t.remaining_seconds) : "--:--:--";
-          $("status").textContent = text;
+          $("status").textContent = display;
           $("status").className = className;
         }
         if (full && t) {
@@ -2165,6 +2195,8 @@
         const p = edit ? pc() : null;
         $("dialogTitle").textContent = p ? "Edit system" : "Add system";
         $("name").value = p ? p.name : "";
+        $("name").required=!!p;
+        for(const id of ["pcNameLabel","name","pcUIPortLabel","uiPort"]) $(id).hidden=!p;
         $("address").value = p ? p.address.replace(/^http:\/\//, "") : "";
         $("uiPort").value = p && p.ui_port ? p.ui_port : "";
         $("pcDialog").dataset.id = p ? p.id : "";
@@ -2174,9 +2206,8 @@
         e.preventDefault();
         const id = $("pcDialog").dataset.id,
           body = JSON.stringify({
-            name: $("name").value,
             address: $("address").value,
-            ui_port: Number($("uiPort").value) || 0,
+            ...(id?{name:$("name").value,ui_port:Number($("uiPort").value)||0}:{}),
           });
         try {
           const p = await request(id ? "/api/pcs/" + id : "/api/pcs", {
@@ -2707,6 +2738,63 @@
         return start === end ? start : `${start} to ${end}`;
       }
 
+      async function refreshReconcile(){
+        try{
+          const report=await request("/api/billing/reconcile/status");
+          const checks=report.checks||[];
+          const differences=checks.reduce((n,c)=>n+(c.missing?.length||0)+(c.different?.length||0),0);
+          const unavailable=checks.some(c=>c.error);
+          const menu=$("reconcileNav");
+          menu.textContent=differences?"Force Sync · "+differences+" differences":unavailable?"Force Sync · Check peers":"Force Sync";
+          if(menu.style)menu.style.color=differences?"#b42318":unavailable?"#945b12":"";
+          $("applyReconcile").hidden=!differences||report.running;
+          if(report.running){$("reconcileMessage").textContent="Checking billing files…";return;}
+          if(!report.checked_at){$("reconcileMessage").textContent=report.error||"No comparison has completed yet.";return;}
+          reconcileRangeAll=report.all_history;
+          reconcileRangeDays=report.days||60;
+          if(lastReconcileCheck && lastReconcileCheck!==report.checked_at && !$("dashboard").hidden)void loadBilling();
+          lastReconcileCheck=report.checked_at;
+          if(report.error){$("reconcileMessage").textContent="Sync error: "+report.error;}
+          else {
+            const range=report.all_history?"All dates":report.days===1?"Today":"Last "+(report.days||60)+" days";
+            const result=differences?differences+" differences":unavailable?"Some peers could not be checked":checks.length?"All checked peers matched":"No peers checked";
+            $("reconcileMessage").textContent=result+" · "+range+" · "+report.checked_at;
+          }
+          $("reconcileResults").innerHTML=checks.map(c=>`<details><summary>${esc(c.pc)} · ${c.error?"Unavailable":c.missing?.length||c.different?.length?"Differences":"Matched"}</summary>
+            <p>${esc(c.error||"")}</p><ul>${(c.missing||[]).map(x=>"<li>Missing "+esc(x)+"</li>").join("")}${(c.different||[]).map(x=>`<li>Different ${esc(x)} <button onclick="showReconcileConflicts(${argument(c.pc_id)},${argument(x.slice(-10))})">Show conflicts</button></li>`).join("")}</ul></details>`).join("");
+        }catch(e){$("reconcileMessage").textContent=e.message;}
+      }
+      async function showReconcileConflicts(pc,day){
+        try{
+          const conflicts=await request("/api/billing/reconcile/conflicts?"+new URLSearchParams({pc,day}));
+          $("reconcileConflicts").innerHTML=conflicts.map(c=>{
+            const args=[pc,day,c.ID,c.LocalHash,c.RemoteHash].map(argument).join(",");
+            const describe=s=>`${money(s.final_amount)} billed · ${money(s.amount_paid)} paid · ${s.payments?.length||0} payment events · ${esc(s.status)} · ${esc(s.updated_at)}`;
+            const active=c.Local.status==="open"||c.Remote.status==="open";
+            const latest=c.Local.status==="closed"&&c.Remote.status==="closed"&&c.Local.updated_at!==c.Remote.updated_at;
+            return `<div class="billing-line"><div><b>${esc(c.ID)}</b><div>This PC: ${describe(c.Local)}</div><div>Peer: ${describe(c.Remote)}</div></div><div class="row">${active?"Resolve the open session first.":`<button onclick="resolveLatestBill(${args},'local')">Keep this PC’s version</button><button onclick="resolveLatestBill(${args},'peer')">Keep peer’s version</button>${latest?`<button onclick="resolveLatestBill(${args},'latest')">Use latest version</button>`:""}`}</div></div>`;
+          }).join("")||"No conflicting copies for this day.";
+        }catch(e){$("reconcileMessage").textContent=e.message;}
+      }
+      async function resolveLatestBill(pc,day,id,local,remote,choice){
+        if(!confirm(choice==="latest"?"Use the latest closed version?":choice==="peer"?"Keep the peer’s version of this bill?":"Keep this PC’s version of this bill?"))return;
+        try{
+          await postCardSession("/api/billing/reconcile/resolve",{PCID:pc,ID:id,Local:local,Remote:remote,Choice:choice});
+          await showReconcileConflicts(pc,day);
+        }catch(e){$("reconcileMessage").textContent=e.message;}
+      }
+      let reconcileRangeAll=false,reconcileRangeDays=60;
+      let lastReconcileCheck="";
+      function repairReconcile(){
+        if(confirm("Recover missing bills across reachable peers and enable routine repairs on this PC? This may restore a bill that was previously removed without a deletion marker."))startReconcile(reconcileRangeAll,true,reconcileRangeDays);
+      }
+      async function startReconcile(all,repair=false,days=60){
+        reconcileRangeAll=all;
+        try{
+          await request("/api/billing/reconcile/status?all="+(all?1:0)+"&repair="+(repair?1:0)+"&days="+days,{method:"POST",body:"{}"});
+          $("reconcileMessage").textContent="Checking billing files…";
+        }catch(e){$("reconcileMessage").textContent=e.message;}
+      }
       function renderBillingSyncDevices(devices) {
         const rows = devices.map(item => {
           const state = !item.online ? "Offline" : item.error ? "Sync issue" : "Online";
@@ -3219,6 +3307,19 @@
         if (!value) return "";
         if (value === billInputDate(original) || value + ":00" === billInputDate(original)) return original;
         return value + (value.length === 16 ? ":00" : "") + "+05:30";
+      }
+      async function recordOfflineDecision(action){
+        const bill=editingBill;
+        if(!bill)return;
+        const minutes=Number($("billSpent").value);
+        const amount=Number($("billBilled").value)+Number($("billSnacks").value);
+        const question=action==="delete"?"Remove this bill while the PC is offline?":"Close offline with "+minutes+" minutes and a total of "+money(amount)+"?";
+        if(!confirm(question))return;
+        try{
+          await postCardSession("/api/billing/reconcile/offline",{ID:bill.id,Version:bill.updated_at,Action:action,Minutes:minutes,Amount:amount});
+          $("billEditor").close();
+          await loadBilling();
+        }catch(e){$("billEditorStatus").textContent=e.message;}
       }
       async function removeEditedBill(button) {
         const bill=editingBill;
@@ -3814,12 +3915,13 @@
       loadBilling();
       setInterval(refreshSavedList, 15000);
       setInterval(() => {
-        if (activeBillingSessions.length) return loadBilling();
+        if (!$("dashboard").hidden || activeBillingSessions.length) return loadBilling();
         if (!$("billingReports").hidden) return Promise.all([loadBillingReport(), loadBillingAnalytics()]);
         if (!$("adminBilling").hidden) return Promise.all([loadHistory(), loadBillingReport()]);
         return loadToday();
       }, 15000);
       setInterval(falsePollingTick, 1000);
+      setInterval(refreshReconcile,5000);
 
     </script>
   </body>

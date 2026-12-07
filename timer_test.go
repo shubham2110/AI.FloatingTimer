@@ -81,3 +81,25 @@ func TestBillingResetPreservesOnBehalfAlert(t *testing.T) {
 		t.Fatal("closing billing must stop the countdown and preserve the alert")
 	}
 }
+
+func TestTimerBillingStatusSeparatesHostAndOnBehalfRecords(t *testing.T) {
+	store := BillingStore{deviceID: "MyPC2"}
+	main := Session{ID: "main-bill", DeviceID: "MyPC2", Status: "open", PCAddress: "http://127.0.0.1:18083"}
+	agent := Session{ID: "agent-bill", DeviceID: "MyPC2", Status: "open", PCAddress: "http://127.0.0.1:18083/2"}
+	peer := Session{ID: "peer-bill", DeviceID: "MyPC1", Status: "open", PCAddress: "http://127.0.0.1:18081"}
+	store.publishActiveBillingStatus([]Session{main, agent, peer})
+	if got := store.timerBillingStatus(""); !got.Active || got.SessionID != "main-bill" {
+		t.Fatalf("host: %+v", got)
+	}
+	if got := store.timerBillingStatus("/2"); !got.Active || got.SessionID != "agent-bill" {
+		t.Fatalf("agent: %+v", got)
+	}
+	if got := store.timerBillingStatus("/1"); got.Active {
+		t.Fatalf("unrelated timer: %+v", got)
+	}
+	main.Status = "closed"
+	store.publishActiveBillingStatus([]Session{main, agent, peer})
+	if got := store.timerBillingStatus(""); got.Active {
+		t.Fatalf("closed host: %+v", got)
+	}
+}

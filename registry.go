@@ -314,8 +314,12 @@ func (s *PCStore) edit(id string, pc PC, remove bool) (PC, int, error) {
 			if pc.Owner == "" {
 				pc.Owner = old.Owner
 			}
-			pc.PricingCategories = old.PricingCategories
-			pc.PricingGroup = old.PricingGroup
+			if pc.PricingGroup == "" {
+				pc.PricingGroup = old.PricingGroup
+			}
+			if pc.PricingCategories == nil {
+				pc.PricingCategories = old.PricingCategories
+			}
 			if pc.UIPort == 0 {
 				pc.UIPort = old.UIPort
 			}

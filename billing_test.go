@@ -8,9 +8,11 @@ import (
 	"golang.org/x/sys/windows"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 
 	"strings"
 	"sync"
@@ -288,6 +290,10 @@ func newBillingTimerServer(t *testing.T, failPlay bool) (*httptest.Server, *sync
 	}))
 	t.Cleanup(server.Close)
 	timerHTTP = server.Client()
+	originalPort := appConfig.TimerPort
+	endpoint, _ := url.Parse(server.URL)
+	appConfig.TimerPort, _ = strconv.Atoi(endpoint.Port())
+	t.Cleanup(func() { appConfig.TimerPort = originalPort })
 	return server, &mu, &requests, state
 }
 
@@ -765,6 +771,9 @@ func TestSessionExtensionWorkbookFailureRollsBackTimer(t *testing.T) {
 
 func TestSessionExtensionNoActiveSession(t *testing.T) {
 	configureBillingTest(t)
+	originalPort := appConfig.TimerPort
+	appConfig.TimerPort = 55555
+	t.Cleanup(func() { appConfig.TimerPort = originalPort })
 	setBillingTestPCs(PC{ID: "pc-unbilled", Name: "Unbilled PC", Address: "http://127.0.0.1:55555"})
 
 	mux := http.NewServeMux()
@@ -837,4 +846,30 @@ func TestInternalOverlayExtensionNeedsNoAuthentication(t *testing.T) {
 		t.Fatalf("idempotent retry changed timer state: %+v", state)
 	}
 	mu.Unlock()
+}
+
+func TestRegistrationLearnsIdentityAndDistinguishesOnBehalfTimer(t *testing.T) {
+	old := appConfig
+	appConfig = defaultAppConfig()
+	t.Cleanup(func() { appConfig = old })
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/identity" {
+			http.NotFound(w, r)
+			return
+		}
+		writeJSON(w, 200, NodeIdentity{Service: "overlay-timer", Name: "MyPC2", UIPort: 18084, Timers: []TimerIdentity{{ID: "2", Path: "/2"}}})
+	}))
+	defer server.Close()
+	for _, path := range []string{"", "/2"} {
+		pc, err := resolveRegistration(server.URL + path)
+		if err != nil || pc.Owner != "MyPC2" || pc.UIPort != 18084 || billingPath(pc.Address) != path {
+			t.Fatalf("%+v %v", pc, err)
+		}
+		if path != "" && pc.Name != "Agent 2" {
+			t.Fatalf("unnamed timer: %s", pc.Name)
+		}
+	}
+	if localBillingPC(PC{Address: "http://127.0.0.1:18083"}) {
+		t.Fatal("other loopback port treated as local timer")
+	}
 }

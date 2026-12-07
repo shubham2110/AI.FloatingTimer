@@ -76,6 +76,7 @@ func (timer *VirtualTimer) status() TimerStatus {
 	defer timer.Unlock()
 	status := timer.Countdown.status(timer.Config.ID, timer.Config.Name, timer.AlertVisible)
 	status.SpecialCommands = specialCommandLabels(timer.Config.SpecialCommands)
+	status.BillingSession = billingStore.timerBillingStatus("/" + timer.Config.ID)
 	return status
 }
 

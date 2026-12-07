@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"overlay-timer/internal/httpcheck"
@@ -28,7 +29,7 @@ import (
 
 const (
 	billingSyncStateName = "billing-sync-status.json"
-	billingSyncInterval  = 30 * time.Second
+	billingSyncInterval  = 30 * time.Minute
 	billingTimezoneName  = "Asia/Kolkata"
 	noPCSnackPCID        = "__no_pc_snack__"
 )
@@ -70,6 +71,30 @@ type Session struct {
 	Continued             *continuedBill `json:"continued,omitempty"`
 	ResumeMarker          *paymentRecord `json:"resume_marker,omitempty"`
 	payments              []paymentRecord
+}
+
+// Payment events are stored separately in CSV, but must travel with a session
+// over JSON so an acknowledged peer copy retains the same payment history.
+type sessionJSON Session
+
+func (s Session) MarshalJSON() ([]byte, error) {
+	return json.Marshal(struct {
+		sessionJSON
+		Payments []paymentRecord `json:"payments,omitempty"`
+	}{sessionJSON(s), s.payments})
+}
+
+func (s *Session) UnmarshalJSON(data []byte) error {
+	var wire struct {
+		sessionJSON
+		Payments []paymentRecord `json:"payments,omitempty"`
+	}
+	if err := json.Unmarshal(data, &wire); err != nil {
+		return err
+	}
+	*s = Session(wire.sessionJSON)
+	s.payments = wire.Payments
+	return nil
 }
 
 func isStandaloneSnackSale(session Session) bool {
@@ -270,6 +295,7 @@ type BillingReportPC struct {
 	Outstanding     int    `json:"outstanding"`
 }
 type StartSessionRequest struct {
+	RequestedBy     string         `json:"requested_by,omitempty"`
 	AllowIncomplete bool           `json:"allow_incomplete,omitempty"`
 	DurationSeconds int            `json:"duration_seconds,omitempty"`
 	Target          *billingTarget `json:"target,omitempty"`
@@ -282,10 +308,11 @@ type StartSessionRequest struct {
 	ManualPrice     *int           `json:"manual_price,omitempty"`
 }
 type BillingStore struct {
-	mu       sync.Mutex
-	enabled  bool
-	path     string
-	deviceID string
+	activeStatus atomic.Pointer[map[string]activeBillingStatus]
+	mu           sync.Mutex
+	enabled      bool
+	path         string
+	deviceID     string
 
 	syncStatuses []BillingDeviceStatus
 }
@@ -310,7 +337,15 @@ func (s *BillingStore) open(c BillingConfig) error {
 	if err := os.MkdirAll(s.path, 0755); err != nil {
 		return err
 	}
-	return s.loadSyncStatusesLocked()
+	if err := s.loadSyncStatusesLocked(); err != nil {
+		return err
+	}
+	ledger, err := s.openLocked()
+	if err != nil {
+		return err
+	}
+	s.publishActiveBillingStatus(ledger.sessions)
+	return nil
 }
 func sessionTimestamp(value string) (time.Time, error) {
 	for _, layout := range []string{time.RFC3339Nano, time.RFC3339} {
@@ -374,6 +409,9 @@ func (s *BillingStore) sessions(search, payment string, statusFilter ...string) 
 	}
 
 	rows := f.sessions
+	if len(statusFilter) > 0 && statusFilter[0] == "open" {
+		s.publishActiveBillingStatus(rows)
+	}
 	var out []Session
 	search = strings.ToLower(strings.TrimSpace(search))
 	status := ""
@@ -1329,7 +1367,7 @@ func localBillingPC(pc PC) bool {
 	}
 	// Old manually registered loopback timers predate owner metadata.
 	u, err := url.Parse(pc.Address)
-	if err != nil || (pc.UIPort != 0 && pc.UIPort != appConfig.UIDiscoveryPort) {
+	if err != nil || u.Port() != strconv.Itoa(appConfig.TimerPort) || (pc.UIPort != 0 && pc.UIPort != appConfig.UIDiscoveryPort) {
 		return false
 	}
 	ip := net.ParseIP(u.Hostname())
@@ -1905,6 +1943,18 @@ func startBillingSessionForDashboardContext(ctx context.Context, q StartSessionR
 	if pc.Inactive {
 		return Session{}, errors.New("gaming system is inactive")
 	}
+	if targetForPC(pc) == nil && pc.UIPort == 0 && !localBillingPC(pc) {
+		resolved, err := resolveRegistration(pc.Address)
+		if err != nil {
+			return Session{}, err
+		}
+		updated, _, err := store.edit(pc.ID, resolved, false)
+		if err != nil {
+			return Session{}, err
+		}
+		pc = updated
+	}
+	q.RequestedBy = configuredFriendlyName()
 	q.Target = targetForPC(pc)
 	if localBillingPC(pc) {
 		return startBillingSession(q)
@@ -1962,9 +2012,6 @@ func updateSessionForDashboardContext(ctx context.Context, id, action string, mi
 	if err != nil {
 		return Session{}, err
 	}
-	if action == "close" && session.Status == "closed" {
-		return session, nil
-	}
 	pc, ok := routeForSession(session)
 	if !ok {
 		return Session{}, errors.New("the session's exact system endpoint is not registered; refusing to update another record")
@@ -1978,6 +2025,17 @@ func updateSessionForDashboardContext(ctx context.Context, id, action string, mi
 		}
 		return billingStore.update(id, action, minutes, amount)
 	}
+	if action == "close" && session.Status == "closed" {
+		current, err := sessionStatusForDashboardContext(ctx, id)
+		if err != nil {
+			return Session{}, err
+		}
+		if current.Status == "closed" {
+			return current, nil
+		}
+		session = current
+	}
+
 	var updated Session
 	payload := struct {
 		PCID      string `json:"pc_id"`
@@ -2253,6 +2311,13 @@ func internalExtensionHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func registerBillingHandlers(mux *http.ServeMux) {
+	mux.HandleFunc("/api/billing/reconcile/status", reconcileStatusHandler)
+	mux.HandleFunc("/api/billing/reconcile/offline", offlineDecisionHandler)
+	mux.HandleFunc("/internal/api/billing/reconcile/decisions", receiveOfflineDecisions)
+	mux.HandleFunc("/api/billing/reconcile/conflicts", reconcileConflictsHandler)
+	mux.HandleFunc("/api/billing/reconcile/resolve", resolveReconcileConflict)
+	mux.HandleFunc("/internal/api/billing/reconcile/inventory", reconcileInventoryHandler)
+	mux.HandleFunc("/internal/api/billing/reconcile/records", reconcileDayHandler)
 	mux.HandleFunc("/api/pricing", pricingHandler)
 	mux.HandleFunc("/api/pricing/distribute", distributePricing)
 	mux.HandleFunc("/api/billing/summary", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, billingStore.summary()) })

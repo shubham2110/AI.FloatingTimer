@@ -683,7 +683,7 @@ func TestDashboardRoutesRemoteBillingToTheOwningDevice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if status.ID != sessionID || status.Status != "closed" || statusCount.Load() != 1 {
+	if status.ID != sessionID || status.Status != "closed" || statusCount.Load() != 2 {
 		t.Fatalf("remote session status was not checked at its owner: session=%+v status calls=%d", status, statusCount.Load())
 	}
 	sessions, err := billingStore.sessions("", "")
@@ -768,12 +768,22 @@ func TestDashboardRoutesFullBillingLifecycleToFourOwningDevices(t *testing.T) {
 				session.UpdatedAt = time.Now().In(billingTimezone).Format(time.RFC3339Nano)
 				peerSessions[peerIndex][session.ID] = session
 				writeJSON(w, http.StatusOK, ExtendSessionResponse{SessionFound: true, RemainingSeconds: 1200, Session: &session})
-			case strings.HasPrefix(r.URL.Path, "/internal/api/local/sessions/") && r.Method == http.MethodPost:
+			case strings.HasPrefix(r.URL.Path, "/internal/api/local/sessions/"):
 				parts := strings.Split(strings.Trim(strings.TrimPrefix(r.URL.Path, "/internal/api/local/sessions/"), "/"), "/")
 				if len(parts) != 2 {
 					http.NotFound(w, r)
 					return
 				}
+				if r.Method == http.MethodGet && parts[1] == "status" {
+					session, ok := peerSessions[peerIndex][parts[0]]
+					if !ok {
+						http.NotFound(w, r)
+						return
+					}
+					writeJSON(w, 200, session)
+					return
+				}
+
 				var request struct {
 					PCID      string `json:"pc_id"`
 					PCAddress string `json:"pc_address"`

@@ -3,6 +3,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/csv"
 	"encoding/json"
 	"errors"
@@ -129,11 +130,22 @@ func sameBillingPath(left, right string) bool {
 	return strings.EqualFold(filepath.Clean(left), filepath.Clean(right))
 }
 
+func (s *BillingStore) readBillingDirectory() ([]os.DirEntry, error) {
+	entries, err := os.ReadDir(s.path)
+	if !errors.Is(err, os.ErrNotExist) {
+		return entries, err
+	}
+	if err := os.MkdirAll(s.path, 0755); err != nil {
+		return nil, err
+	}
+	return os.ReadDir(s.path)
+}
+
 func (s *BillingStore) openLocked() (*dailyLedger, error) {
 	f := &dailyLedger{
 		changed: make(map[string]bool), changedPaths: make(map[string]bool), root: s.path,
 	}
-	files, err := os.ReadDir(s.path)
+	files, err := s.readBillingDirectory()
 	if err != nil {
 		return nil, err
 	}
@@ -256,7 +268,7 @@ func (s *BillingStore) readDayLocked(day string) (*dailyLedger, error) {
 	if err := read(filepath.Join(s.path, day+".csv")); err != nil {
 		return nil, err
 	}
-	entries, err := os.ReadDir(s.path)
+	entries, err := s.readBillingDirectory()
 	if err != nil {
 		return nil, err
 	}
@@ -273,6 +285,14 @@ func (s *BillingStore) readDayLocked(day string) (*dailyLedger, error) {
 }
 
 func (s *BillingStore) saveLocked(f *dailyLedger) error {
+	if err := s.saveBillingFilesLocked(f); err != nil {
+		return err
+	}
+	s.publishActiveBillingStatus(f.sessions)
+	return nil
+}
+
+func (s *BillingStore) saveBillingFilesLocked(f *dailyLedger) error {
 	if f.root != "" && len(f.changedPaths) > 0 {
 		paths := make([]string, 0, len(f.changedPaths))
 		for path := range f.changedPaths {
@@ -332,6 +352,13 @@ func writeDay(path, day string, sessions []Session) error {
 }
 
 func writeDayCSV(output io.Writer, day string, sessions []Session) error {
+	sessions = slices.Clone(sessions)
+	slices.SortStableFunc(sessions, func(a, b Session) int {
+		if c := cmp.Compare(a.CreatedAt, b.CreatedAt); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.ID, b.ID)
+	})
 	w := csv.NewWriter(output)
 	if err := w.Write(dailyHeader); err != nil {
 		return err
