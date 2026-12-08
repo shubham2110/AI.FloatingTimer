@@ -14,6 +14,7 @@ import (
 )
 
 type offlineBillDecision struct {
+	PaymentOnly   bool            `json:"payment_only,omitempty"`
 	AlternateBase string          `json:"alternate_base,omitempty"`
 	Base          string          `json:"base"`
 	Record        reconcileRecord `json:"record"`
@@ -77,7 +78,7 @@ func offlineDecisions() ([]offlineBillDecision, error) {
 
 func applyOfflineDecision(d offlineBillDecision) error {
 	incoming := d.Record.Session
-	if incoming.ID == "" || incoming.DeviceID == "" || d.Base == "" || incoming.Status != "removed" && incoming.Status != "closed" {
+	if incoming.ID == "" || incoming.DeviceID == "" || d.Base == "" || incoming.Status != "removed" && incoming.Status != "closed" && !(d.PaymentOnly && incoming.Status == "open") {
 		return errors.New("invalid billing decision")
 	}
 	billingStartMu.Lock()
@@ -107,7 +108,8 @@ func applyOfflineDecision(d offlineBillDecision) error {
 			alreadySaved = true
 			break
 		}
-		if oldHash != d.Base && oldHash != d.AlternateBase {
+		if oldHash != d.Base && oldHash != d.AlternateBase &&
+			!(d.PaymentOnly && old.Status == incoming.Status && compareBillUpdates(incoming, old) > 0) {
 			return errors.New("offline decision conflicts with a newer bill")
 		}
 		index = i
@@ -122,6 +124,9 @@ func applyOfflineDecision(d offlineBillDecision) error {
 		if err := billingStore.saveLocked(ledger); err != nil {
 			return err
 		}
+	}
+	if d.PaymentOnly {
+		return nil
 	}
 	if pc, ok := ownedBillingTimer(&billingTarget{Owner: incoming.DeviceID, Path: billingPath(incoming.PCAddress)}); ok {
 		address := billingControlAddress(pc)
@@ -165,15 +170,13 @@ func offlineDecisionHandler(w http.ResponseWriter, r *http.Request) {
 			writeBillingError(w, apiError(409, errors.New("bill changed; refresh first")))
 			return
 		}
-		pc, ok := routeForSession(old)
-		if !ok {
-			writeBillingError(w, errors.New("session timer is not registered"))
-			return
+		if pc, ok := routeForSession(old); ok {
+			if _, err := getTimerStatus(billingControlAddress(pc)); err == nil {
+				writeBillingError(w, errors.New("timer is reachable; use normal Close or Remove"))
+				return
+			}
 		}
-		if _, err := getTimerStatus(billingControlAddress(pc)); err == nil {
-			writeBillingError(w, errors.New("timer is reachable; use normal Close or Remove"))
-			return
-		}
+
 		revised := old
 		revised.UpdatedAt = billingSyncTime()
 		switch q.Action {
@@ -197,6 +200,8 @@ func offlineDecisionHandler(w http.ResponseWriter, r *http.Request) {
 			} else if revised.AmountPaid > 0 {
 				revised.PaymentStatus = "partial"
 			}
+			revised.payments = append([]paymentRecord(nil), old.payments...)
+			revised.markFinalBillPaidOnClose(revised.UpdatedAt)
 		default:
 			http.Error(w, "invalid decision", 400)
 			return
@@ -296,4 +301,25 @@ func propagateOfflineDecisions() {
 
 func decisionTargetsLink(record Session, link billingSessionLink) bool {
 	return record.ID != "" && record.ID == link.SessionID && strings.EqualFold(record.DeviceID, link.Owner) && billingPath(record.PCAddress) == billingPath(link.PCAddress)
+}
+
+func recordOfflinePayment(old Session, amount int) (Session, error) {
+	if old.Status != "open" && old.Status != "closed" {
+		return Session{}, errors.New("bill cannot be paid in its current status")
+	}
+	revised := old
+	revised.payments = append([]paymentRecord(nil), old.payments...)
+	revised.UpdatedAt = billingSyncTime()
+	if err := revised.recordPayment(amount, revised.UpdatedAt); err != nil {
+		return Session{}, err
+	}
+	decision := offlineBillDecision{PaymentOnly: true, Base: reconcileDigest(reconcileRecords([]Session{old})[0]), Record: reconcileRecords([]Session{revised})[0]}
+	if err := saveOfflineDecision(decision); err != nil {
+		return Session{}, err
+	}
+	if err := applyOfflineDecision(decision); err != nil {
+		return Session{}, err
+	}
+	go propagateOfflineDecisions()
+	return revised, nil
 }

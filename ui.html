@@ -3130,14 +3130,17 @@
         return Math.ceil(s.continued.spent_seconds/60)+Math.max(0,planned-s.continued.prior_minutes);
       }
       let todayBills = [], historyBills = [], editingBill;
+      let todayLoadVersion=0;
       async function loadToday(){
+        const version=++todayLoadVersion;
         try {
           const report = await request("/api/billing/report?date=" + billingTodayDate());
+          if(version!==todayLoadVersion)return;
           $("metricRevenue").textContent = money(report.collected_amount ?? report.revenue);
           todayBills = [...(report.records || [])].reverse().sort((a,b) =>
             (Date.parse(b.created_at || b.started_at)||0) - (Date.parse(a.created_at || a.started_at)||0));
           renderTodayBills();
-        } catch(error) {$("todayBills").textContent = error.message;}
+        } catch(error) {if(version===todayLoadVersion)$("todayBills").textContent = error.message;}
       }
       const billColumns={pc:"PC",customer:"Customer",category:"Category",players:"Players",minutes:"Time",game:"Game bill",snacks:"Snacks bill",total:"Total bill",paid:"Amount paid"};
       let shownBillColumns=Object.keys(billColumns).filter(k=>!["players","category"].includes(k));
@@ -3166,7 +3169,8 @@
       async function saveRowPaid(id,button){
         const row=todayBills.find(x=>x.id===id);
         if(!row)return;
-        const draft=paymentDrafts.get(id) || {value:String(row.amount_paid??0),version:row.updated_at};
+        const pending=paymentDrafts.get(id);
+        const draft=pending?.version===row.updated_at?pending:{value:String(row.amount_paid??0),version:row.updated_at};
         button.disabled=true;
         try{await writePaid(row,draft.value.trim()===""?NaN:Number(draft.value),draft.version,true);$("todayPaymentStatus").textContent="Payment and bill total saved.";}
         catch(e){$("todayPaymentStatus").textContent=e.message;if(draft.version!==row.updated_at)paymentDrafts.delete(id);}
@@ -3224,7 +3228,8 @@
           const game=x.final_amount-(x.snacks||0);
           if(query&&!Object.values(x).concat(game,spentMinutes(x)).some(v=>String(v??"").toLocaleLowerCase().includes(query)))return "";
           filteredBills.push(x);
-          const arg=argument(x.id),paid=paymentDrafts.get(x.id)?.value??x.amount_paid??0;
+          const draft=paymentDrafts.get(x.id);
+          const arg=argument(x.id),paid=draft?.version===x.updated_at?draft.value:(x.amount_paid??0);
           const cells={pc:esc(x.pc_name),customer:esc(x.customer_name),category:esc(x.category),players:Number(x.players)||0,
             minutes:spentMinutes(x)+" min "+(x.status==="open"?"planned":"spent"),game:money(game),snacks:money(x.snacks||0),total:money(x.final_amount),
             paid:`<div class="row" style="flex-wrap:nowrap"><input type="number" style="width:6em" aria-label="Amount paid" min="0" max="9999999" value="${esc(String(paid))}" oninput="paymentDraft(${arg},this)"><button onclick="saveRowPaid(${arg},this)">Save</button></div>`};
@@ -3648,7 +3653,12 @@
             state.repeatAdjustment=timer.timer_mode==="tweak" || (!timer.timer_mode && /^[+-]/.test(state.timerDraft.value.trim()));
           }
           if (close) {
-            await closeCardSessionAndConfirmStatus(session.id);
+            const closedBill=await closeCardSessionAndConfirmStatus(session.id);
+            if(closedBill?.id!==session.id||closedBill.status!=="closed")throw new Error("The timer owner did not confirm this bill was closed.");
+            paymentDrafts.delete(session.id);
+            todayLoadVersion++;
+            todayBills=todayBills.map(row=>row.id===closedBill.id?closedBill:row);
+            renderTodayBills();
             applyCardSession(p,null);
             $("cv-"+id).value="0";$("cf-"+id).value="60";
           }

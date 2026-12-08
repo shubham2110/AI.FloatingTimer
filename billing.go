@@ -902,23 +902,9 @@ func (s *BillingStore) updateAtStop(id, action string, minutes, amount int, stop
 				x.PaymentStatus = "unpaid"
 			}
 		case "pay":
-			if amount <= 0 {
-				amount = x.FinalAmount - x.AmountPaid
+			if err := x.recordPayment(amount, now); err != nil {
+				return Session{}, err
 			}
-			if amount <= 0 {
-				return Session{}, errors.New("no amount is due")
-			}
-			x.AmountPaid += amount
-			x.PaymentAt = now
-			if x.AmountPaid >= x.FinalAmount {
-				x.PaymentStatus = "paid"
-			} else {
-				x.PaymentStatus = "partial"
-			}
-			x.payments = append(x.payments, paymentRecord{
-				ID:        "P-" + time.Now().UTC().Format("20060102150405.000000000"),
-				Timestamp: now, Amount: amount, Status: x.PaymentStatus,
-			})
 		case "close":
 			if x.Status == "closed" {
 				return x, nil
@@ -972,14 +958,8 @@ func (s *BillingStore) updateAtStop(id, action string, minutes, amount int, stop
 				}
 			}
 		}
-		if action == "close" && !pricingCatalog().ManualCollection {
-			difference := x.FinalAmount - x.AmountPaid
-			if difference != 0 {
-				x.PaymentAt = now
-				x.payments = append(x.payments, paymentRecord{ID: "P-close-" + now, Timestamp: now, Amount: difference, Status: "paid"})
-			}
-			x.AmountPaid = x.FinalAmount
-			x.PaymentStatus = "paid"
+		if action == "close" {
+			x.markFinalBillPaidOnClose(now)
 		}
 		x.UpdatedAt = now
 		x.SyncedUpdatedAt = ""
@@ -993,6 +973,40 @@ func (s *BillingStore) updateAtStop(id, action string, minutes, amount int, stop
 		return x, nil
 	}
 	return Session{}, errors.New("session not found")
+}
+
+func (x *Session) markFinalBillPaidOnClose(now string) {
+	if pricingCatalog().ManualCollection {
+		return
+	}
+	difference := x.FinalAmount - x.AmountPaid
+	if difference != 0 {
+		x.PaymentAt = now
+		x.payments = append(x.payments, paymentRecord{ID: "P-close-" + now, Timestamp: now, Amount: difference, Status: "paid"})
+	}
+	x.AmountPaid = x.FinalAmount
+	x.PaymentStatus = "paid"
+}
+
+func (x *Session) recordPayment(amount int, now string) error {
+	if amount <= 0 {
+		amount = x.FinalAmount - x.AmountPaid
+	}
+	if amount <= 0 {
+		return errors.New("no amount is due")
+	}
+	x.AmountPaid += amount
+	x.PaymentAt = now
+	if x.AmountPaid >= x.FinalAmount {
+		x.PaymentStatus = "paid"
+	} else {
+		x.PaymentStatus = "partial"
+	}
+	x.payments = append(x.payments, paymentRecord{
+		ID:        "P-" + time.Now().UTC().Format("20060102150405.000000000"),
+		Timestamp: now, Amount: amount, Status: x.PaymentStatus,
+	})
+	return nil
 }
 
 func normalizeSessionAddress(address string) string {
@@ -2013,6 +2027,12 @@ func updateSessionForDashboardContext(ctx context.Context, id, action string, mi
 		return Session{}, err
 	}
 	pc, ok := routeForSession(session)
+	if !ok && action == "pay" {
+		pc, ok = billingRecordOwner(session)
+		if !ok {
+			return recordOfflinePayment(session, amount)
+		}
+	}
 	if !ok {
 		return Session{}, errors.New("the session's exact system endpoint is not registered; refusing to update another record")
 	}
@@ -2088,6 +2108,7 @@ func sessionStatusForDashboardContext(ctx context.Context, id string) (Session, 
 func closeOwnedSession(id string, session Session, pc PC) (Session, error) {
 	return closeOwnedSessionAt(id, session, pc, time.Time{})
 }
+
 func closeOwnedSessionAt(id string, session Session, pc PC, stopped time.Time) (Session, error) {
 	billingCloseMu.Lock()
 	defer billingCloseMu.Unlock()

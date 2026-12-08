@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -272,5 +273,59 @@ func TestReconcileInventoryRespectsSelectedDayRange(t *testing.T) {
 		if err != nil || len(inventory) != want {
 			t.Fatalf("%d days: got %d files, want %d: %v", days, len(inventory), want, err)
 		}
+	}
+}
+
+func TestOfflineCloseAutomaticallyMarksBillPaidWithoutTimerRegistration(t *testing.T) {
+	configureBillingTest(t)
+	bill, err := billingStore.commitStart(Session{ID: "unregistered", DeviceID: "MissingPeer", PCName: "MissingPeer", PCAddress: "http://192.168.1.45:18081/2", Status: "open"}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := json.Marshal(map[string]any{"ID": bill.ID, "Version": bill.UpdatedAt, "Action": "close", "Minutes": 10, "Amount": 50})
+	response := httptest.NewRecorder()
+	offlineDecisionHandler(response, httptest.NewRequest(http.MethodPost, "/api/billing/reconcile/offline", strings.NewReader(string(body))))
+	if response.Code != 200 {
+		t.Fatalf("close: %d %s", response.Code, response.Body.String())
+	}
+	paid, err := billingStore.sessionByID(bill.ID)
+	if err != nil || paid.Status != "closed" || paid.AmountPaid != 50 {
+		t.Fatalf("paid=%+v err=%v", paid, err)
+	}
+}
+
+func TestInlinePaymentSaveWithoutBillingOwner(t *testing.T) {
+	configureBillingTest(t)
+	stamp := billingSyncTime()
+	bill := Session{ID: "inline-offline", DeviceID: "MissingPeer", PCID: "gone", PCName: "MissingPeer", PCAddress: "http://192.168.1.40:18081", Status: "closed", FinalAmount: 100, Snacks: 20, StartedAt: stamp, CreatedAt: stamp, UpdatedAt: stamp}
+	if err := billingStore.mergeSyncedSessions(bill.DeviceID, []Session{bill}); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := editBillForDashboard(context.Background(), bill.ID, billEdit{PCID: bill.PCID, Version: bill.UpdatedAt, PaymentOnly: true, ReconcileTotal: true, Paid: 80})
+	if err != nil || saved.AmountPaid != 80 || saved.FinalAmount != 80 || saved.Snacks != 20 || saved.ManualPrice == nil || *saved.ManualPrice != 60 {
+		t.Fatalf("saved=%+v error=%v", saved, err)
+	}
+	queued, err := offlineDecisions()
+	if err != nil || len(queued) != 1 || !queued[0].PaymentOnly {
+		t.Fatalf("queue count=%d error=%v", len(queued), err)
+	}
+	if err := applyOfflineDecision(queued[0]); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestManualGamePriceAndSnacksArePaidOnClose(t *testing.T) {
+	configureBillingTest(t)
+	manual := 100
+	bill, err := billingStore.commitStart(Session{ID: "manual-plus-snacks", PCName: "PC1", Status: "open", ManualPrice: &manual, FinalAmount: 100}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = billingStore.update(bill.ID, "snack", 0, 5); err != nil {
+		t.Fatal(err)
+	}
+	paid, err := billingStore.update(bill.ID, "close", 0, 0)
+	if err != nil || paid.FinalAmount != 105 || paid.AmountPaid != 105 || paid.Snacks != 5 {
+		t.Fatalf("bill=%+v err=%v", paid, err)
 	}
 }

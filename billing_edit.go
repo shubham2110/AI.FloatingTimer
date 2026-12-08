@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -12,6 +13,7 @@ import (
 )
 
 type billEdit struct {
+	queuePayment   bool
 	ReconcileTotal bool   `json:"reconcile_total,omitempty"`
 	PaymentOnly    bool   `json:"payment_only,omitempty"`
 	Snacks         *int   `json:"snacks,omitempty"`
@@ -63,6 +65,10 @@ func (s *BillingStore) editBill(id string, e billEdit) (Session, error) {
 			if old.AmountPaid == e.Paid && (!e.ReconcileTotal || old.FinalAmount == e.Paid) {
 				return old, nil
 			}
+			base := ""
+			if e.queuePayment {
+				base = reconcileDigest(reconcileRecords([]Session{old})[0])
+			}
 			now := billingSyncTime()
 			if old.AmountPaid != e.Paid {
 				old.payments = append(old.payments, paymentRecord{ID: "C-" + now, Timestamp: now, Amount: e.Paid - old.AmountPaid, Status: "correction"})
@@ -85,7 +91,19 @@ func (s *BillingStore) editBill(id string, e billEdit) (Session, error) {
 			if err := ledger.put(i, old); err != nil {
 				return Session{}, err
 			}
-			return old, s.saveLocked(ledger)
+			if e.queuePayment {
+				item := offlineBillDecision{PaymentOnly: true, Base: base, Record: reconcileRecords([]Session{old})[0]}
+				if err := saveOfflineDecision(item); err != nil {
+					return Session{}, err
+				}
+			}
+			if err := s.saveLocked(ledger); err != nil {
+				return Session{}, err
+			}
+			if e.queuePayment {
+				go propagateOfflineDecisions()
+			}
+			return old, nil
 		}
 		if e.Remove {
 			if old.Status == "open" {
@@ -228,6 +246,10 @@ func editBillForDashboard(ctx context.Context, id string, e billEdit) (Session, 
 	}
 	owner, ok := billingRecordOwner(session)
 	if !ok {
+		if e.PaymentOnly {
+			e.queuePayment = true
+			return billingStore.editBill(id, e)
+		}
 		return Session{}, errors.New("billing owner is unavailable")
 	}
 	if localBillingPC(owner) {
@@ -240,6 +262,11 @@ func editBillForDashboard(ctx context.Context, id string, e billEdit) (Session, 
 		Edit      billEdit `json:"edit"`
 	}{session.PCAddress, session.DeviceID, e}
 	if err := callBillingPeerContext(ctx, owner, http.MethodPost, "/internal/api/local/sessions/"+url.PathEscape(id)+"/edit", payload, &updated); err != nil {
+		var connection *net.OpError
+		if e.PaymentOnly && errors.As(err, &connection) && connection.Op == "dial" {
+			e.queuePayment = true
+			return billingStore.editBill(id, e)
+		}
 		return Session{}, err
 	}
 	if err := billingStore.mergeSyncedSessions(updated.DeviceID, []Session{updated}); err != nil {
