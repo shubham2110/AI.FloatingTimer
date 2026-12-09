@@ -355,7 +355,7 @@ func handleRecord(w http.ResponseWriter, r *http.Request, id string) {
 	}
 }
 
-const dashboardVersion = "2.0.3"
+const dashboardVersion = "2.0.4"
 
 //go:embed ui.html
 var pageHTML string
