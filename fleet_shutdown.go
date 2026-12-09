@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"os/exec"
@@ -34,9 +33,10 @@ type shutdownTarget struct {
 }
 
 type shutdownOrder struct {
-	ID    string `json:"id"`
-	Phase string `json:"phase"`
-	Time  int64  `json:"time"`
+	ID     string `json:"id"`
+	Phase  string `json:"phase"`
+	Time   int64  `json:"time"`
+	Sender string `json:"sender,omitempty"`
 }
 
 type shutdownManager struct {
@@ -64,11 +64,21 @@ func registerFleetShutdown(mux *http.ServeMux, proxy *proxyService) {
 	mux.HandleFunc("POST "+shutdownPeerPath, manager.peer)
 }
 
+func localShutdownTarget(pc PC) bool {
+	if localConfigAddress(pc) {
+		return true
+	}
+	endpoint, err := url.Parse(pc.Address)
+	return err == nil && strings.EqualFold(endpoint.Hostname(), "localhost") &&
+		endpoint.Port() == strconv.Itoa(appConfig.TimerPort) &&
+		(pc.UIPort == 0 || pc.UIPort == appConfig.UIDiscoveryPort)
+}
+
 func shutdownTargets() []shutdownTarget {
 	targets := []shutdownTarget{{Name: configuredFriendlyName()}}
 	seen := map[string]bool{}
 	for _, pc := range store.list() {
-		if pc.Missing || localConfigAddress(pc) {
+		if pc.Missing || localShutdownTarget(pc) {
 			continue
 		}
 		endpoint, err := billingPeerEndpoint(pc, "")
@@ -172,15 +182,7 @@ func (m *shutdownManager) sendPhase(targets []shutdownTarget, id, phase string) 
 }
 
 func (m *shutdownManager) send(ctx context.Context, target shutdownTarget, id, phase string) error {
-	endpoint, err := url.Parse(target.Endpoint)
-	if err != nil {
-		return err
-	}
-	ip := net.ParseIP(endpoint.Hostname())
-	if endpoint.Scheme != "http" || ip == nil || !(ip.IsPrivate() || ip.IsLoopback()) {
-		return errors.New("registered address is not a private IP")
-	}
-	order := shutdownOrder{id, phase, time.Now().Unix()}
+	order := shutdownOrder{ID: id, Phase: phase, Time: time.Now().Unix(), Sender: billingNodeInstance}
 	body, _ := json.Marshal(order)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target.Endpoint+shutdownPeerPath, bytes.NewReader(body))
 	if err != nil {
@@ -200,8 +202,7 @@ func (m *shutdownManager) send(ctx context.Context, target shutdownTarget, id, p
 }
 
 func (m *shutdownManager) peer(w http.ResponseWriter, r *http.Request) {
-	if !proxyLAN(r) || !localProxyHost(r.Host) ||
-		(r.Header.Get("Origin") != "" && !proxyOrigin(r)) || r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+	if !proxyLAN(r) || r.Header.Get("Origin") != "" || r.Header.Get("Sec-Fetch-Site") != "" {
 		http.Error(w, "shutdown access is disabled or unauthorized", 403)
 		return
 	}
@@ -213,6 +214,10 @@ func (m *shutdownManager) peer(w http.ResponseWriter, r *http.Request) {
 	var order shutdownOrder
 	if json.Unmarshal(body, &order) != nil || order.ID == "" || len(order.ID) > 64 || time.Since(time.Unix(order.Time, 0)).Abs() > 2*time.Minute {
 		http.Error(w, "invalid or expired shutdown request", 400)
+		return
+	}
+	if order.Sender == billingNodeInstance {
+		writeJSON(w, 200, true)
 		return
 	}
 	switch order.Phase {

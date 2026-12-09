@@ -19,7 +19,10 @@ import (
 
 func TestFleetShutdownWaitsForEveryPCAndUsesDifferentDelays(t *testing.T) {
 	configureBillingTest(t)
-	setBillingTestPCs(PC{ID: "peer", Name: "Peer", Address: "http://192.168.21.11:18081", UIPort: 18082})
+	setBillingTestPCs(
+		PC{ID: "peer", Name: "Peer", Address: "http://MyPC1:18081", UIPort: 18082},
+		PC{ID: "self-alias", Name: "Local alias", Address: "http://localhost:" + strconv.Itoa(appConfig.TimerPort), UIPort: appConfig.UIDiscoveryPort},
+	)
 	proxy := newProxyService(filepath.Join(t.TempDir(), "auth.json"))
 	for _, failPrepare := range []bool{false, true} {
 		var events []string
@@ -37,6 +40,9 @@ func TestFleetShutdownWaitsForEveryPCAndUsesDifferentDelays(t *testing.T) {
 			closeBills: func() error { events = append(events, "host closed"); return nil },
 			powerOff:   func(delay int) error { events = append(events, "host "+strconv.Itoa(delay)); return nil },
 			client: &http.Client{Transport: proxyTestTransport(func(r *http.Request) (*http.Response, error) {
+				if !strings.EqualFold(r.URL.Host, "MyPC1:18082") {
+					return nil, errors.New("shutdown did not use the registered hostname")
+				}
 				raw, _ := io.ReadAll(r.Body)
 				var order shutdownOrder
 				if err := json.Unmarshal(raw, &order); err != nil {
