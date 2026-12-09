@@ -81,8 +81,8 @@ func TestServerTrafficCountsCompressedPayloadAcrossBothLegs(t *testing.T) {
 	})))
 	defer server.Close()
 	host := strings.TrimPrefix(server.URL, "http://")
-	outgoing := serverHTTPStats.bucket("Proxy → PC", host)
-	incoming := serverHTTPStats.bucket("Proxy clients", "127.0.0.1")
+	outgoing := serverHTTPStats.bucket("Proxy → PC", trafficNormal, host)
+	incoming := serverHTTPStats.bucket("Proxy clients", trafficNormal, "127.0.0.1")
 	previousRequests, previousReceived, previousSent := incoming.requests.Load(), incoming.received.Load(), incoming.sent.Load()
 	response, err := trafficHTTPClient(server.Client(), "Proxy → PC").Post(server.URL+"/api/proxy/relay/test", "text/plain", strings.NewReader("message"))
 	if err != nil {
@@ -98,5 +98,45 @@ func TestServerTrafficCountsCompressedPayloadAcrossBothLegs(t *testing.T) {
 	}
 	if incoming.requests.Load()-previousRequests != 1 || incoming.received.Load()-previousReceived != 7 || incoming.sent.Load()-previousSent != uint64(compressed.Len()) {
 		t.Error("incorrect inbound request or payload counts")
+	}
+}
+
+func TestTrafficClassificationAndBreakdown(t *testing.T) {
+	stats := &serverTraffic{started: time.Now(), buckets: make(map[trafficKey]*trafficBucket)}
+	for _, test := range []struct{ path, view, feature string }{
+		{"/api/proxy/relay/pc/timer/status", "", "Normal operations"},
+		{"/status", "", "Normal operations"},
+		{"/api/billing/report?date=2026-12-10", "dashboard", "Billing Dashboard"},
+		{"/api/billing/report?date=2026-12-10", "", "Admin Billing"},
+		{"/api/sessions?date=2026-12-10", "", "Admin Billing"},
+		{"/api/sessions/123/edit", "admin", "Admin Billing"},
+		{"/api/billing/analytics", "", "Billing Report"},
+		{"/internal/api/business/sync", "", "Business"},
+		{"/api/chat/files/test", "", "Chat"},
+		{"/1/identity", "", "System Discovery"},
+	} {
+		req := httptest.NewRequest(http.MethodGet, test.path, nil)
+		req.Header.Set("X-Timer-Traffic-View", test.view)
+		feature := trafficFeature(req)
+		if feature != test.feature {
+			t.Errorf("%s (%s): got %q, want %q", test.path, test.view, feature, test.feature)
+		}
+		bucket := stats.bucket(incomingTrafficScope(req.URL.Path), feature, "test peer")
+		bucket.requests.Add(1)
+		bucket.received.Add(20)
+		bucket.sent.Add(30)
+	}
+	out := httptest.NewRecorder()
+	stats.report(out, httptest.NewRequest(http.MethodGet, "/api/traffic", nil))
+	var report struct {
+		Direct, Proxy, Total trafficReportRow
+		Features             []trafficReportRow
+	}
+	if err := json.Unmarshal(out.Body.Bytes(), &report); err != nil {
+		t.Fatal(err)
+	}
+	if report.Total.Requests != 10 || report.Proxy.Requests != 1 || report.Direct.Requests != 9 ||
+		report.Proxy.Received != 20 || report.Direct.Sent != 270 || len(report.Features) != 7 {
+		t.Fatalf("incorrect traffic breakdown: %s", out.Body)
 	}
 }

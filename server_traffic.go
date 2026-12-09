@@ -4,6 +4,7 @@ package main
 
 import (
 	"compress/gzip"
+	"context"
 	"io"
 	"net"
 	"net/http"
@@ -25,7 +26,7 @@ func (body *trafficBody) Read(buffer []byte) (int, error) {
 	return n, err
 }
 
-type trafficKey struct{ scope, peer string }
+type trafficKey struct{ scope, feature, peer string }
 
 type trafficBucket struct {
 	requests atomic.Uint64
@@ -41,10 +42,10 @@ type serverTraffic struct {
 
 var serverHTTPStats = &serverTraffic{started: time.Now(), buckets: make(map[trafficKey]*trafficBucket)}
 
-func (s *serverTraffic) bucket(scope, peer string) *trafficBucket {
+func (s *serverTraffic) bucket(scope, feature, peer string) *trafficBucket {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	key := trafficKey{scope, peer}
+	key := trafficKey{scope, feature, peer}
 	if bucket := s.buckets[key]; bucket != nil {
 		return bucket
 	}
@@ -59,11 +60,77 @@ func (s *serverTraffic) bucket(scope, peer string) *trafficBucket {
 	return bucket
 }
 
+const (
+	trafficNormal           = "Normal operations"
+	trafficDiscovery        = "System Discovery"
+	trafficBillingDashboard = "Billing Dashboard"
+	trafficAdminBilling     = "Admin Billing"
+	trafficBillingReport    = "Billing Report"
+	trafficBusiness         = "Business"
+	trafficChat             = "Chat"
+)
+
+var trafficFeatures = []string{trafficNormal, trafficBillingDashboard, trafficAdminBilling, trafficBillingReport, trafficBusiness, trafficChat, trafficDiscovery}
+
+type trafficFeatureKey struct{}
+
 func incomingTrafficScope(path string) string {
 	if strings.HasPrefix(path, "/api/proxy/relay/") {
 		return "Proxy clients"
 	}
 	return "Incoming HTTP"
+}
+
+func trafficFeature(r *http.Request) string {
+	path := strings.TrimPrefix(r.URL.Path, "/internal")
+	switch {
+	case strings.HasPrefix(path, "/api/chat"):
+		return trafficChat
+	case strings.HasPrefix(path, "/api/business"):
+		return trafficBusiness
+	case strings.HasPrefix(path, "/api/discovery"), path == "/api/node", strings.HasSuffix(path, "/identity"):
+		return trafficDiscovery
+	case path == "/api/billing/analytics":
+		return trafficBillingReport
+	case path == "/api/billing/report":
+		if r.Header.Get("X-Timer-Traffic-View") == "dashboard" {
+			return trafficBillingDashboard
+		}
+		return trafficAdminBilling
+	case path == "/api/billing/export.xlsx", path == "/api/billing/download", path == "/api/billing/sync", strings.HasPrefix(path, "/api/billing/drive/"), strings.HasPrefix(path, "/api/billing/sync/"):
+		return trafficAdminBilling
+	case path == "/api/sessions" && (r.URL.Query().Has("date") || r.Header.Get("X-Timer-Traffic-View") == "admin"):
+		return trafficAdminBilling
+	case strings.HasPrefix(path, "/api/sessions/"), strings.HasPrefix(path, "/api/billing/reconcile"):
+		if r.Header.Get("X-Timer-Traffic-View") == "admin" {
+			return trafficAdminBilling
+		}
+		return trafficBillingDashboard
+	case strings.HasPrefix(path, "/api/billing/"), strings.HasPrefix(path, "/api/local/sessions"), strings.HasPrefix(path, "/api/pricing"), path == "/api/sessions", path == "/api/customers", strings.HasSuffix(path, "/billing-session"):
+		return trafficBillingDashboard
+	default:
+		return trafficNormal
+	}
+}
+
+func outboundTrafficFeature(r *http.Request, operation string) string {
+	switch {
+	case strings.HasPrefix(operation, "discovery-"), operation == "peer-distribution":
+		return trafficDiscovery
+	case strings.HasPrefix(r.URL.Path, "/upload/drive/"), r.URL.Hostname() == "oauth2.googleapis.com":
+		return trafficAdminBilling
+	}
+	if feature, _ := r.Context().Value(trafficFeatureKey{}).(string); feature != "" && feature != trafficNormal {
+		return feature
+	}
+	if strings.HasPrefix(operation, "billing-") && trafficFeature(r) == trafficNormal {
+		return trafficBillingDashboard
+	}
+	return trafficFeature(r)
+}
+
+func withTrafficFeature(r *http.Request, feature string) *http.Request {
+	return r.WithContext(context.WithValue(r.Context(), trafficFeatureKey{}, feature))
 }
 
 func trafficRemoteHost(address string) string {
@@ -76,6 +143,7 @@ func trafficRemoteHost(address string) string {
 
 type trafficReportRow struct {
 	Scope    string `json:"scope"`
+	Feature  string `json:"feature"`
 	Peer     string `json:"peer"`
 	Requests uint64 `json:"requests"`
 	Received uint64 `json:"received"`
@@ -87,27 +155,47 @@ func (s *serverTraffic) report(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	rows := make([]trafficReportRow, 0, len(s.buckets))
 	for key, bucket := range s.buckets {
-		rows = append(rows, trafficReportRow{key.scope, key.peer, bucket.requests.Load(), bucket.received.Load(), bucket.sent.Load()})
+		rows = append(rows, trafficReportRow{key.scope, key.feature, key.peer, bucket.requests.Load(), bucket.received.Load(), bucket.sent.Load()})
 	}
 	s.mu.Unlock()
 	sort.Slice(rows, func(i, j int) bool {
+		if rows[i].Feature != rows[j].Feature {
+			return rows[i].Feature < rows[j].Feature
+		}
 		if rows[i].Scope != rows[j].Scope {
 			return rows[i].Scope < rows[j].Scope
 		}
 		return rows[i].Peer < rows[j].Peer
 	})
-	var total trafficReportRow
-	for _, row := range rows {
-		total.Requests += row.Requests
-		total.Received += row.Received
-		total.Sent += row.Sent
+	var total, direct, proxy trafficReportRow
+	summaries := make([]trafficReportRow, len(trafficFeatures))
+	featureIndex := make(map[string]int, len(trafficFeatures))
+	for i, feature := range trafficFeatures {
+		featureIndex[feature] = i
+		summaries[i].Feature = feature
 	}
-	writeJSON(w, 200, map[string]any{"since": s.started, "total": total, "rows": rows})
+	for _, row := range rows {
+		total.add(row)
+		if strings.HasPrefix(row.Scope, "Proxy ") {
+			proxy.add(row)
+		} else {
+			direct.add(row)
+		}
+		summaries[featureIndex[row.Feature]].add(row)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"since": s.started, "total": total, "direct": direct, "proxy": proxy, "features": summaries, "rows": rows})
+}
+
+func (row *trafficReportRow) add(other trafficReportRow) {
+	row.Requests += other.Requests
+	row.Received += other.Received
+	row.Sent += other.Sent
 }
 
 type trafficTransport struct {
-	next  http.RoundTripper
-	scope string
+	next      http.RoundTripper
+	scope     string
+	operation string
 }
 
 type trafficGzipBody struct {
@@ -127,7 +215,11 @@ func (body *trafficGzipBody) Read(buffer []byte) (int, error) {
 }
 
 func (t trafficTransport) RoundTrip(request *http.Request) (*http.Response, error) {
-	bucket := serverHTTPStats.bucket(t.scope, request.URL.Host)
+	feature := outboundTrafficFeature(request, t.operation)
+	if t.scope == "Proxy → PC" {
+		feature = trafficNormal
+	}
+	bucket := serverHTTPStats.bucket(t.scope, feature, request.URL.Host)
 	bucket.requests.Add(1)
 	transport, standard := t.next.(*http.Transport)
 	gzipRequested := standard && !transport.DisableCompression && request.Header.Get("Accept-Encoding") == "" &&
@@ -174,6 +266,14 @@ func trafficHTTPClient(client *http.Client, scope string) *http.Client {
 	if transport == nil {
 		transport = http.DefaultTransport
 	}
-	copy.Transport = trafficTransport{transport, scope}
+	copy.Transport = trafficTransport{next: transport, scope: scope}
 	return &copy
+}
+
+func monitoredTrafficClient(client *http.Client, operation string) *http.Client {
+	wrapped := trafficHTTPClient(client, "Outbound HTTP")
+	transport := wrapped.Transport.(trafficTransport)
+	transport.operation = operation
+	wrapped.Transport = transport
+	return wrapped
 }

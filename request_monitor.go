@@ -26,7 +26,9 @@ func requestLogMiddleware(next http.Handler) http.Handler {
 		w.Header().Set(httpcheck.RequestIDHeader, requestID)
 
 		recorder := &requestStatusWriter{ResponseWriter: w}
-		bucket := serverHTTPStats.bucket(incomingTrafficScope(r.URL.Path), trafficRemoteHost(r.RemoteAddr))
+		feature := trafficFeature(r)
+		r = withTrafficFeature(r, feature)
+		bucket := serverHTTPStats.bucket(incomingTrafficScope(r.URL.Path), feature, trafficRemoteHost(r.RemoteAddr))
 		bucket.requests.Add(1)
 		if r.Body != nil {
 			r.Body = &trafficBody{ReadCloser: r.Body, add: func(n int) { bucket.received.Add(uint64(n)) }}
@@ -149,5 +151,5 @@ func healthHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func monitoredHTTPDo(request *http.Request, feature, deviceID string) (*http.Response, error) {
-	return httpcheck.Do(trafficHTTPClient(timerHTTP, "Outbound HTTP"), request, feature, deviceID, log.Default())
+	return httpcheck.Do(monitoredTrafficClient(timerHTTP, feature), request, feature, deviceID, log.Default())
 }

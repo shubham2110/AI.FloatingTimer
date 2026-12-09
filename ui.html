@@ -806,7 +806,6 @@
             <button type="button" onclick="toggleProxy()">Proxy mode <span id="proxyState">Off</span></button>
             <button type="button" onclick="forgetProxyLogin()">Forget proxy login</button>
             <button type="button" onclick="showProxyLogin(true)">Change node proxy password</button>
-            <button type="button" onclick="toggleTimerUnits()">Time units <span id="timerUnitsState">Hidden</span></button>
             <label class="nav-setting">Dashboard theme
               <select id="dashboardStyle" onchange="setDashboardStyle(this.value)">
                 <option value="legacy">Legacy</option><option value="new">New</option>
@@ -817,6 +816,8 @@
             <label class="nav-setting">Upload theme <input id="themeUpload" type="file" accept=".json,application/json" onchange="uploadTheme(this)"></label>
             <button type="button" onclick="downloadThemeExample()">Download theme template</button>
             <small id="themeStatus" role="status"></small>
+            <button type="button" id="traffic-launcher" aria-haspopup="dialog">Traffic</button>
+            <button type="button" onclick="toggleTimerUnits()">Time units <span id="timerUnitsState">Hidden</span></button>
           </div>
         </div>
         <div class="nav-group">
@@ -3550,7 +3551,7 @@
         let saved=0,failed=0,firstError="";
         try {
           for(const bill of bills){
-            try {await writePaid(bill,bill.amount_paid,bill.updated_at,true);saved++;}
+            try {await writePaid(bill,bill.amount_paid,bill.updated_at,true,"admin");saved++;}
             catch(e){failed++;firstError ||= e.message;}
           }
           $("reconcileHistoryStatus").textContent=saved+" reconciled"+(failed?" · "+failed+" failed. "+firstError:".");
@@ -3586,11 +3587,11 @@
             const customer = standaloneSnack ? "Snack sale" : x.customer_name;
             const players = standaloneSnack ? "—" : x.players;
             const minutes = standaloneSnack ? "—" : `${Number(x.purchased_minutes) + Number(x.additional_minutes)} min`;
-            return `<tr><td>${esc(x.id)}</td><td>${esc(pcName)}</td><td>${esc(customer)}</td><td>${players}</td><td>${esc(x.started_at)}</td><td>${esc(x.ended_at || x.expected_end_at)}</td><td>${minutes}</td><td>${money(x.final_amount)}</td><td>${esc(x.payment_status)}</td><td><button onclick="openBillEditor(${argument(x.id)})">Edit</button>${payButton}${closeButton}</td></tr>`;
+            return `<tr><td>${esc(x.id)}</td><td>${esc(pcName)}</td><td>${esc(customer)}</td><td>${players}</td><td>${esc(x.started_at)}</td><td>${esc(x.ended_at || x.expected_end_at)}</td><td>${minutes}</td><td>${money(x.final_amount)}</td><td>${esc(x.payment_status)}</td><td><button onclick="openBillEditor(${argument(x.id)},'admin')">Edit</button>${payButton}${closeButton}</td></tr>`;
           }).join("") || "<tr><td colspan='10'>No billing sessions recorded.</td></tr>";
       }
 
-      async function sessionAction(id, action, deviceId = "") { try { const session=activeBillingSessions.find(item=>item.id===id); await request("/api/sessions/"+encodeURIComponent(id)+"/"+action,{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"},{deviceId:deviceId||session?.pc_id||"",feature:"session-"+action}); await loadBilling(); } catch(e) { alert(e.message); } }
+      async function sessionAction(id, action, deviceId = "") { try { const session=activeBillingSessions.find(item=>item.id===id); await request("/api/sessions/"+encodeURIComponent(id)+"/"+action,{method:"POST",headers:billingTrafficHeaders("admin"),body:"{}"},{deviceId:deviceId||session?.pc_id||"",feature:"session-"+action}); await loadBilling(); } catch(e) { alert(e.message); } }
 
 
       function showBillingReports(){
@@ -3959,7 +3960,7 @@
       async function loadToday(){
         const version=++todayLoadVersion;
         try {
-          const report = await request("/api/billing/report?date=" + billingTodayDate());
+          const report = await request("/api/billing/report?date=" + billingTodayDate(),{headers:{"X-Timer-Traffic-View":"dashboard"}});
           if(version!==todayLoadVersion)return;
           $("metricRevenue").textContent = money(report.collected_amount ?? report.revenue);
           todayBills = [...(report.records || [])].reverse().sort((a,b) =>
@@ -3986,9 +3987,9 @@
         const row=todayBills.find(x=>x.id===id);
         paymentDrafts.set(id,{value:input.value,version:paymentDrafts.get(id)?.version||row.updated_at});
       }
-      async function writePaid(row,amount,version,reconcileTotal=false){
+      async function writePaid(row,amount,version,reconcileTotal=false,view="dashboard"){
         if(!Number.isSafeInteger(amount)||amount<0||amount>9999999)throw Error("Enter a whole-rupee payment from 0 to 9999999.");
-        await postCardSession("/api/sessions/"+encodeURIComponent(row.id)+"/edit",{pc_id:row.pc_id,payment_only:true,reconcile_total:reconcileTotal,amount_paid:amount,updated_at:version});
+        await postCardSession("/api/sessions/"+encodeURIComponent(row.id)+"/edit",{pc_id:row.pc_id,payment_only:true,reconcile_total:reconcileTotal,amount_paid:amount,updated_at:version},view);
         paymentDrafts.delete(row.id);
       }
       async function saveRowPaid(id,button){
@@ -4109,8 +4110,10 @@
         const system = pcs.find(p => p.id === $("billSystem").value);
         if (system) $("billPCName").value = system.name;
       }
-      function openBillEditor(id) {
-        const bill = todayBills.find(b => b.id === id) || historyBills.find(b => b.id === id);
+      let editingBillView = "dashboard";
+      function openBillEditor(id,view="dashboard") {
+        const bill = (view==="admin"?historyBills:todayBills).find(b => b.id === id);
+        editingBillView = view;
         if (!bill) return;
         editingBill = bill;
         const choices = new Map([[bill.pc_id,bill.pc_name]]);
@@ -4146,7 +4149,7 @@
         const question=action==="delete"?"Remove this bill while the PC is offline?":"Close offline with "+minutes+" minutes and a total of "+money(amount)+"?";
         if(!confirm(question))return;
         try{
-          await postCardSession("/api/billing/reconcile/offline",{ID:bill.id,Version:bill.updated_at,Action:action,Minutes:minutes,Amount:amount});
+          await postCardSession("/api/billing/reconcile/offline",{ID:bill.id,Version:bill.updated_at,Action:action,Minutes:minutes,Amount:amount},editingBillView);
           $("billEditor").close();
           await loadBilling();
         }catch(e){$("billEditorStatus").textContent=e.message;}
@@ -4158,7 +4161,7 @@
         if (!confirm("Are you sure you want to remove this bill for "+bill.pc_name+"?")) return;
         button.disabled=true;
         try {
-          await postCardSession("/api/sessions/"+encodeURIComponent(bill.id)+"/edit",{pc_id:bill.pc_id,updated_at:bill.updated_at,remove:true});
+          await postCardSession("/api/sessions/"+encodeURIComponent(bill.id)+"/edit",{pc_id:bill.pc_id,updated_at:bill.updated_at,remove:true},editingBillView);
           $("billEditor").close();
           await loadBilling();
         } catch(error) { $("billEditorStatus").textContent=error.message; }
@@ -4180,7 +4183,7 @@
             spent_minutes:Number($("billSpent").value), snacks:Number($("billSnacks").value),final_amount:Number($("billBilled").value)+Number($("billSnacks").value),
             amount_paid:Number($("billPaid").value), payment_at:correctedBillTime("billPaymentAt",bill.payment_at), updated_at:bill.updated_at};
           await request("/api/sessions/" + encodeURIComponent(bill.id) + "/edit",{
-            method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(edit),
+            method:"POST",headers:billingTrafficHeaders(editingBillView),body:JSON.stringify(edit),
           });
           $("billEditor").close();
           await loadBilling();
@@ -4417,8 +4420,13 @@
           display((session?.snacks||0)+(prior?.amount||0)+(rate?.minute_paise!=null?Math.round((rate.minute_paise*minutes-(rate.hour_discount_paise||0)*Math.floor(minutes/60))/100):rate?Math.ceil(rate.amount*minutes/rate.duration_minutes):0));
         } catch {output.textContent="—";$("prior-bill-"+id).textContent="";}
       }
-      function postCardSession(path,body) {
-        return request(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+      function billingTrafficHeaders(view) {
+        const headers = {"Content-Type":"application/json"};
+        if(view==="admin")headers["X-Timer-Traffic-View"]=view;
+        return headers;
+      }
+      function postCardSession(path,body,view="dashboard") {
+        return request(path,{method:"POST",headers:billingTrafficHeaders(view),body:JSON.stringify(body)});
       }
       async function closeCardSessionAndConfirmStatus(sessionID) {
         try {
@@ -4855,18 +4863,27 @@
     </script>
 
     <div id="dashboard-tools">
-      <button type="button" id="traffic-launcher" aria-haspopup="dialog">Traffic</button>
       <button type="button" id="chat-launcher" aria-controls="dashboard-chat" aria-expanded="false">Chat <span id="chat-unread" hidden></span></button>
     </div>
     <dialog id="traffic-dialog" aria-labelledby="traffic-title">
       <div class="chat-header"><strong id="traffic-title">Server traffic</strong><form method="dialog"><button>Close</button></form></div>
-      <p>HTTP payload handled by this server since startup. Each leg of a proxy request is counted separately.</p>
+      <p>HTTP payload handled by this server since startup. The connection and feature tables break down the same traffic. Each leg of a proxy request is counted separately.</p>
       <p id="traffic-summary" role="status"></p>
       <button type="button" id="traffic-refresh">Refresh</button>
       <div class="traffic-table"><table>
-        <thead><tr><th>Traffic</th><th>Peer</th><th>Requests</th><th>Received</th><th>Sent</th></tr></thead>
-        <tbody id="traffic-rows"></tbody>
+        <caption>By connection</caption>
+        <thead><tr><th scope="col">Connection</th><th scope="col">Requests</th><th scope="col">Received</th><th scope="col">Sent</th></tr></thead>
+        <tbody id="traffic-connections"></tbody>
       </table></div>
+      <div class="traffic-table"><table>
+        <caption>By feature</caption>
+        <thead><tr><th scope="col">Feature</th><th scope="col">Requests</th><th scope="col">Received</th><th scope="col">Sent</th></tr></thead>
+        <tbody id="traffic-features"></tbody>
+      </table></div>
+      <details><summary>Peer breakdown</summary><div class="traffic-table"><table>
+        <thead><tr><th>Feature</th><th>Connection</th><th>Peer</th><th>Requests</th><th>Received</th><th>Sent</th></tr></thead>
+        <tbody id="traffic-rows"></tbody>
+      </table></div></details>
     </dialog>
     <section id="dashboard-chat" aria-labelledby="chat-title" hidden>
       <div class="chat-header">
@@ -5051,34 +5068,58 @@
             void refresh();
           }
         });
-        const traffic = byID("traffic-dialog"), trafficRows = byID("traffic-rows");
+        const traffic = byID("traffic-dialog");
         const trafficSummary = byID("traffic-summary"), trafficRefresh = byID("traffic-refresh");
         const number = new Intl.NumberFormat();
-        const bytes = value => number.format(value)+" B";
+        const byteNumber = new Intl.NumberFormat(undefined,{maximumFractionDigits:2});
+        function formatTrafficBytes(value) {
+          const units = ["B","KB","MB","GB","TB"];
+          let size = value, unit = 0;
+          while (size >= 1000 && unit < units.length - 1) {
+            size /= 1000;
+            unit++;
+          }
+          return byteNumber.format(size)+" "+units[unit];
+        }
+        function renderTrafficRows(id, rows, labels) {
+          const fragment = document.createDocumentFragment();
+          for (const item of rows) {
+            const row = document.createElement("tr");
+            for (const value of [...labels(item),number.format(item.requests)]) {
+              const cell = document.createElement("td");
+              cell.textContent = value;
+              row.append(cell);
+            }
+            for (const value of [item.received,item.sent]) {
+              const cell = document.createElement("td");
+              cell.textContent = formatTrafficBytes(value);
+              cell.title = number.format(value)+" bytes";
+              row.append(cell);
+            }
+            fragment.append(row);
+          }
+          byID(id).replaceChildren(fragment);
+        }
         async function refreshTraffic() {
           trafficRefresh.disabled = true;
           try {
             const report = await request("/api/traffic");
             const total = report.total;
-            trafficSummary.textContent = number.format(total.requests)+" requests · "+bytes(total.received)+" received · "+bytes(total.sent)+" sent · Since "+new Date(report.since).toLocaleString();
-            const fragment = document.createDocumentFragment();
-            for (const item of report.rows) {
-              const row = document.createElement("tr");
-              for (const value of [item.scope,item.peer,number.format(item.requests),bytes(item.received),bytes(item.sent)]) {
-                const cell = document.createElement("td");
-                cell.textContent = value;
-                row.append(cell);
-              }
-              fragment.append(row);
-            }
-            trafficRows.replaceChildren(fragment);
+            trafficSummary.textContent = number.format(total.requests)+" requests · "+formatTrafficBytes(total.received)+" received · "+formatTrafficBytes(total.sent)+" sent · Since "+new Date(report.since).toLocaleString();
+            trafficSummary.title = number.format(total.received)+" bytes received · "+number.format(total.sent)+" bytes sent";
+            renderTrafficRows("traffic-connections",[
+              {...report.direct,name:"Direct (non-proxy)"},
+              {...report.proxy,name:"Proxied"}
+            ],item=>[item.name]);
+            renderTrafficRows("traffic-features",report.features,item=>[item.feature]);
+            renderTrafficRows("traffic-rows",report.rows,item=>[item.feature,item.scope,item.peer]);
           } catch (error) {
             trafficSummary.textContent = error.message;
           } finally {
             trafficRefresh.disabled = false;
           }
         }
-        byID("traffic-launcher").addEventListener("click",() => {traffic.showModal(); void refreshTraffic();});
+        byID("traffic-launcher").addEventListener("click",() => {closeNavMenus(); traffic.showModal(); void refreshTraffic();});
         trafficRefresh.addEventListener("click",() => void refreshTraffic());
       })();
     </script>
