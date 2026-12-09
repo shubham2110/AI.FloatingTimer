@@ -620,6 +620,9 @@ var billingCloseMu sync.Mutex
 func startBillingSession(q StartSessionRequest) (Session, error) {
 	billingStartMu.Lock()
 	defer billingStartMu.Unlock()
+	if pendingShutdown.Load() {
+		return Session{}, apiError(http.StatusConflict, errors.New("this PC is preparing to shut down"))
+	}
 
 	x, pc, err := billingStore.prepareStart(q)
 	if err != nil {

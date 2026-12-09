@@ -74,6 +74,7 @@ func startManagementService(listener net.Listener) {
 	mux.HandleFunc("/api/themes", themesHandler)
 	registerBillingHandlers(mux)
 	registerBillingDrive(mux, proxy)
+	registerFleetShutdown(mux, proxy)
 	chat := &dashboardChat{path: appDataPath("dashboard_chat.jsonl")}
 	mux.HandleFunc("/api/chat", chat.serveHTTP)
 	server := &http.Server{
@@ -354,7 +355,7 @@ func handleRecord(w http.ResponseWriter, r *http.Request, id string) {
 	}
 }
 
-const dashboardVersion = "2.0.2"
+const dashboardVersion = "2.0.3"
 
 //go:embed ui.html
 var pageHTML string

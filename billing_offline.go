@@ -177,41 +177,8 @@ func offlineDecisionHandler(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		revised := old
-		revised.UpdatedAt = billingSyncTime()
-		switch q.Action {
-		case "delete":
-			revised.Status = "removed"
-		case "close":
-			if old.Status != "open" || q.Minutes < 0 || q.Minutes > 525600 || q.Amount < old.Snacks || q.Amount > 9999999 {
-				http.Error(w, "invalid final time or amount", 400)
-				return
-			}
-			revised.Status = "closed"
-			revised.EndedAt = time.Now().In(billingTimezone).Format(time.RFC3339Nano)
-			revised.ActualDurationSeconds = q.Minutes * 60
-			revised.TimeCorrected = true
-			revised.FinalAmount = q.Amount
-			game := q.Amount - old.Snacks
-			revised.ManualPrice = &game
-			revised.PaymentStatus = "unpaid"
-			if revised.AmountPaid >= q.Amount {
-				revised.PaymentStatus = "paid"
-			} else if revised.AmountPaid > 0 {
-				revised.PaymentStatus = "partial"
-			}
-			revised.payments = append([]paymentRecord(nil), old.payments...)
-			revised.markFinalBillPaidOnClose(revised.UpdatedAt)
-		default:
-			http.Error(w, "invalid decision", 400)
-			return
-		}
-		d := offlineBillDecision{Base: reconcileDigest(reconcileRecords([]Session{old})[0]), Record: reconcileRecords([]Session{revised})[0]}
-		if err := saveOfflineDecision(d); err != nil {
-			writeBillingError(w, err)
-			return
-		}
-		if err := applyOfflineDecision(d); err != nil {
+		revised, err := closeOrRemoveOfflineBill(old, q.Action, q.Minutes, q.Amount)
+		if err != nil {
 			writeBillingError(w, err)
 			return
 		}
@@ -220,6 +187,44 @@ func offlineDecisionHandler(w http.ResponseWriter, r *http.Request) {
 	default:
 		http.Error(w, "GET or POST required", 405)
 	}
+}
+
+func closeOrRemoveOfflineBill(old Session, action string, minutes, amount int) (Session, error) {
+	revised := old
+	revised.UpdatedAt = billingSyncTime()
+	switch action {
+	case "delete":
+		revised.Status = "removed"
+	case "close":
+		if old.Status != "open" || minutes < 0 || minutes > 525600 || amount < old.Snacks || amount > 9999999 {
+			return Session{}, apiError(400, errors.New("invalid final time or amount"))
+		}
+		revised.Status = "closed"
+		revised.EndedAt = time.Now().In(billingTimezone).Format(time.RFC3339Nano)
+		revised.ActualDurationSeconds = minutes * 60
+		revised.TimeCorrected = true
+		revised.FinalAmount = amount
+		game := amount - old.Snacks
+		revised.ManualPrice = &game
+		revised.PaymentStatus = "unpaid"
+		if revised.AmountPaid >= amount {
+			revised.PaymentStatus = "paid"
+		} else if revised.AmountPaid > 0 {
+			revised.PaymentStatus = "partial"
+		}
+		revised.payments = append([]paymentRecord(nil), old.payments...)
+		revised.markFinalBillPaidOnClose(revised.UpdatedAt)
+	default:
+		return Session{}, apiError(400, errors.New("invalid decision"))
+	}
+	d := offlineBillDecision{Base: reconcileDigest(reconcileRecords([]Session{old})[0]), Record: reconcileRecords([]Session{revised})[0]}
+	if err := saveOfflineDecision(d); err != nil {
+		return Session{}, err
+	}
+	if err := applyOfflineDecision(d); err != nil {
+		return Session{}, err
+	}
+	return revised, nil
 }
 
 var offlineReplication sync.Mutex

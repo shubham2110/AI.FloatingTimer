@@ -697,6 +697,7 @@
             <button type="button" onclick="cleanUnselected()">Clean Unselected PCs</button>
             <button type="button" id="cleanOfflineButton" onclick="cleanOffline()">Clean Offline PCs</button>
             <button type="button" onclick="showSystems()">Systems</button>
+            <button type="button" class="danger" onclick="forceShutdownAll(this)">Force shutdown all PCs</button>
           </div>
         </div>
         <div class="nav-group">
@@ -3305,6 +3306,25 @@
         syncConsolidatedPeriodControls();
         loadHistory();
         loadBillingReport();
+      }
+      async function forceShutdownAll(button) {
+        const status = $("discoveryStatus");
+        closeNavMenus();
+        button.disabled = true;
+        try {
+          const plan = await request("/api/shutdown/all");
+          const peers = plan.targets.slice(1).map(target=>target.name+" ("+target.endpoint+")").join("\n");
+          const host = plan.targets[0].name;
+          if (!confirm("Close billing sessions and force shutdown these PCs? Unsaved work in other apps may be lost.\n\n"+
+              (peers ? "After 1 minute:\n"+peers+"\n\n" : "")+"After 2 minutes: "+host)) return;
+          status.textContent = "Closing billing sessions before shutdown…";
+          const result = await request("/api/shutdown/all",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({Revision:plan.revision})});
+          status.textContent = "Shutdown scheduled on "+result.targets+" PCs. This host shuts down after 2 minutes.";
+        } catch(error) {
+          status.textContent = error.message;
+        } finally {
+          button.disabled = false;
+        }
       }
       async function cleanOffline() {
         const button = $("cleanOfflineButton");

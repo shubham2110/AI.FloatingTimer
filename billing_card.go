@@ -230,6 +230,10 @@ func sessionOrder(s Session) time.Time {
 func continueOwnedSession(session Session, pc PC) (Session, error) {
 	billingStartMu.Lock()
 	defer billingStartMu.Unlock()
+	if pendingShutdown.Load() {
+		return Session{}, apiError(http.StatusConflict, errors.New("this PC is preparing to shut down"))
+	}
+
 	extensionMu.Lock()
 	defer extensionMu.Unlock()
 	billingCloseMu.Lock()
