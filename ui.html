@@ -627,12 +627,27 @@
       #dashboard[data-theme="tryout-colorful"] .special-commands button{border-radius:999px;background:#eaf3f1;border-color:#ccdfdb;color:#236e67}
       #dashboard[data-theme="tryout-colorful"] .snack-bar{border-color:#d8e3e1;background:linear-gradient(110deg,#f8fbfa,#f0f4f6);border-radius:12px}
       #dashboard[data-theme="tryout-colorful"] .todays-bills{border-radius:14px;box-shadow:0 6px 20px #27434c10}
+
+      #chat-launcher,#dashboard-chat{position:fixed;right:16px;bottom:16px;z-index:25}
+      #chat-launcher{box-shadow:0 2px 10px #11182730}
+      #dashboard-chat{width:min(360px,calc(100vw - 32px));background:var(--card,#fff);color:var(--text,#111827);border:1px solid var(--line,#ccd4dc);border-radius:12px;box-shadow:0 8px 32px #11182735;overflow:hidden}
+      #dashboard-chat[hidden],#chat-launcher[hidden]{display:none}
+      .chat-header,.chat-compose{display:flex;align-items:center;gap:8px;padding:10px}
+      .chat-header{justify-content:space-between;border-bottom:1px solid var(--line,#ccd4dc)}
+      #chat-name{margin:8px 10px;width:calc(100% - 20px)}
+      #chat-messages{height:min(290px,36dvh);overflow:auto;padding:0 10px}
+      .chat-message{margin:8px 0;overflow-wrap:anywhere}
+      .chat-message time{margin-left:8px;font-size:.8em;opacity:.75}
+      .chat-text{white-space:pre-wrap}
+      #chat-text{flex:1;min-width:0}
+      #chat-status{margin:0 10px;font-size:.85em}
+      #chat-status:empty{display:none}
     </style>
   </head>
   <body>
     <datalist id="customerNameSuggestions"></datalist>
     <header>
-      <div class="brand"><h1>Overlay Timer Manager</h1>
+      <div class="brand"><h1>Overlay Timer Manager <small style="font-size:.65em;font-weight:inherit;white-space:nowrap">v__DASHBOARD_VERSION__</small></h1>
         <div class="metrics">
           <button type="button" class="metric metric-filter" data-pc-filter="online" aria-pressed="false" aria-label="Filter to online PCs" onclick="setDashboardStatusFilter('online')"><span class="hint">Online</span><b id="metricOnline">0</b></button>
           <button type="button" class="metric metric-filter" data-pc-filter="running" aria-pressed="false" aria-label="Filter to running PCs" onclick="setDashboardStatusFilter('running')"><span class="hint">Running</span><b id="metricRunning">0</b></button>
@@ -655,6 +670,7 @@
             <button type="button" onclick="openSettings()">Set polling interval</button>
             <button type="button" onclick="toggleFalsePolling()">False polling <span id="falsePollingState">Enabled</span></button>
             <button type="button" onclick="toggleProxy()">Proxy mode <span id="proxyState">Off</span></button>
+            <button type="button" onclick="forgetProxyLogin()">Forget proxy login</button>
             <button type="button" onclick="showProxyLogin(true)">Change node proxy password</button>
             <button type="button" onclick="toggleTimerUnits()">Time units <span id="timerUnitsState">Hidden</span></button>
             <label class="nav-setting">Dashboard theme
@@ -738,7 +754,7 @@
         <div class="top">
           <div>
             <h2>Revenue analytics</h2>
-            <div class="hint">Daily collections by payment date (Asia/Kolkata), with average per calendar day.</div>
+            <div class="hint">Daily collections by session date (Asia/Kolkata), with average per calendar day.</div>
           </div>
           <div class="analytics-periods" role="group" aria-label="Collection chart period">
             <button type="button" data-analytics-period="week" aria-pressed="false" onclick="setBillingAnalyticsPeriod('week')">1W</button>
@@ -889,6 +905,11 @@
               </label>
               <button id="syncBillingAdminButton" class="primary"
                 onclick="syncBillingNow('syncBillingAdminButton')">Sync PCs</button>
+              <button type="button" onclick="exportBillingExcel(this)">Download Excel</button>
+              <button type="button" onclick="uploadBillingExcel(this)">Upload Excel</button>
+              <button type="button" onclick="connectBillingDrive(this)">Connect Google Drive</button>
+              <button type="button" id="driveCredentialsButton" onclick="$('driveCredentialsFile').click()">Upload Google credentials</button>
+              <input type="file" id="driveCredentialsFile" accept=".json,application/json" onchange="uploadDriveCredentials(this)" hidden>
             </div>
           </div>
           <div id="adminBillingCustomRange" class="analytics-range" hidden>
@@ -896,6 +917,7 @@
             <label>To<input id="adminBillingCustomEnd" type="date" onchange="setConsolidatedCustomDate('end',this.value)" /></label>
           </div>
           <div id="adminBillingStatus" class="msg" role="status"></div>
+          <div id="billingExcelStatus" class="msg" role="status"></div>
           <div class="report-filters">
             <label>Category
               <select id="adminBillingCategory" onchange="renderBillingEntries()"><option value>All categories</option></select>
@@ -931,8 +953,9 @@
                 billing records</div>
             </div>
             <div class="row">
-              <input id="historyDate" type="date" aria-label="Filter history by date"
-                onchange="renderHistory()" />
+              <input id="historyDate" type="date" aria-label="Session history date"
+                onchange="loadHistory()" />
+              <button type="button" onclick="loadHistory()">Refresh history</button>
               <select id="historyPC" aria-label="Filter history by system"
                 onchange="renderHistory()">
                 <option value>All systems</option>
@@ -1084,6 +1107,7 @@
     <dialog id="proxyDialog"><form onsubmit="submitProxyLogin(event)">
       <h2 id="proxyTitle">Enable proxy mode</h2>
       <label>Node password <input type="password" id="proxyPassword" required autocomplete="current-password"></label>
+      <label id="proxyRememberField"><input type="checkbox" id="proxyRemember" checked> Remember proxy login for 30 days</label>
       <label id="proxyNewField" hidden>New password <input type="password" id="proxyNew" maxlength="256" autocomplete="new-password"></label>
       <p role="status" id="proxyMessage"></p><div class="row"><button type="button" onclick="$('proxyDialog').close()">Cancel</button><button class="primary">Save</button></div>
     </form></dialog>
@@ -1347,12 +1371,10 @@
         renderCachedStatuses();
       }
       let proxyEnabled=false;
-      let autoLogin=false;
-      try{const mode=sessionStorage.getItem("timer-proxy-enabled");proxyEnabled=mode==="yes";autoLogin=mode==="auto";}catch{}
-      $("proxyState").textContent=proxyEnabled?"On":"Off";
-      let lanManager="",probePending=null,lastProbe=0,proxyPromptShown=false,automaticPrompt=false;
+      $("proxyState").textContent="Off";
+      let lanManager="",probePending=null,lastProbe=0,proxyPromptShown=false;
       async function directLAN(checkTimer=false){
-        const info=await fetch("/api/proxy/network",{cache:"no-store",signal:AbortSignal.timeout(3000)}).then(r=>r.json());
+        const info=await fetch("/api/proxy/network",{cache:"no-store",credentials:"omit",signal:AbortSignal.timeout(3000)}).then(r=>r.json());
         if(!info.instance||!Array.isArray(info.endpoints))throw Error("No LAN addresses");
         return Promise.any(info.endpoints.map(async endpoint=>{
           const opts={mode:"cors",credentials:"omit",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(2500)};
@@ -1368,14 +1390,14 @@
       }
       function promptForProxy(){
         if(proxyPromptShown||$("proxyDialog").open)return;
-        proxyPromptShown=true;showProxyLogin(false,true);
+        proxyPromptShown=true;showProxyLogin(false);
         $("proxyMessage").textContent="This browser could not reach the timers directly. Enter this node’s password to use its proxy.";
       }
       function resolveLAN(){
         if(lanManager)return Promise.resolve(lanManager);
         if(!probePending && Date.now()-lastProbe>10000){
           lastProbe=Date.now();
-          probePending=directLAN().then(base=>{lanManager=base;proxyPromptShown=false;$("proxyState").textContent="Off";return base;})
+          probePending=directLAN().then(base=>{lanManager=base;proxyEnabled=false;proxyPromptShown=false;$("proxyState").textContent="Off";return base;})
             .catch(()=>"").finally(()=>{probePending=null;});
         }
         return probePending||Promise.resolve("");
@@ -1386,14 +1408,14 @@
         if([...hostPollers.values()].some(p=>p.failedAt===null))return;
         checkingTimers=true;lastTimerProbe=Date.now();
         try{await directLAN(true);}catch{if([...hostPollers.values()].every(p=>p.failedAt!==null)){
-          if(autoLogin){proxyEnabled=true;$("proxyState").textContent="On";}else promptForProxy();
+          if (!(await resumeProxyLogin())) promptForProxy();
         }}
         finally{checkingTimers=false;}
       }
-      function showProxyLogin(change=false,automatic=false){
-        automaticPrompt=automatic;
+      function showProxyLogin(change=false){
         const dialog=$("proxyDialog");
         $("proxyNewField").hidden=!change;$("proxyNew").required=change;
+        $("proxyRememberField").hidden=change;
         $("proxyNew").value="";$("proxyPassword").value="";$("proxyMessage").textContent="";
         $("proxyTitle").textContent=change?"Change this node’s proxy password":"Enable proxy mode";
         if(!dialog.open)dialog.showModal();
@@ -1403,37 +1425,61 @@
         event.preventDefault();
         const change=!$("proxyNewField").hidden;
         try{
-          await request("/api/proxy/"+(change?"password":"login"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({Password:$("proxyPassword").value,NewPassword:$("proxyNew").value})});
-          sessionStorage.setItem("timer-proxy-enabled",automaticPrompt?"auto":"yes");location.reload();
+          await request("/api/proxy/"+(change?"password":"login"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({Password:$("proxyPassword").value,NewPassword:$("proxyNew").value,Remember:!change&&$("proxyRemember").checked})});
+          location.reload();
         }catch(e){$("proxyMessage").textContent=e.message;}
       }
+      async function resumeProxyLogin() {
+        try {
+          const response = await fetch("/api/proxy/session",{cache:"no-store",credentials:"same-origin"});
+          if (!response.ok || !(await response.json()).signed_in) return false;
+          proxyEnabled=true;
+          $("proxyState").textContent="On";
+          return true;
+        } catch { return false; }
+      }
       async function toggleProxy(){
-        if(!proxyEnabled||$("proxyState").textContent==="Sign in"){showProxyLogin();return;}
-        try{await request("/api/proxy/logout",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
-          sessionStorage.removeItem("timer-proxy-enabled");location.reload();}
+        if(proxyEnabled && $("proxyState").textContent!=="Sign in") return forgetProxyLogin();
+        if (!(await resolveLAN()) && await resumeProxyLogin()) return;
+        showProxyLogin();
+      }
+      async function forgetProxyLogin(){
+        try{
+          await request("/api/proxy/logout",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+          location.reload();}
         catch(e){$("discoveryStatus").textContent=e.message;}
       }
       function timerRequest(pc,service,action,options){
         if(!proxyEnabled)return request((service==="host"?hostAddress(pc):pc.address.replace(/\/$/,""))+"/"+action,options);
         return request("/api/proxy/relay/"+encodeURIComponent(pc.id)+"/"+service+"/"+encodeURIComponent(action),{...options,credentials:"same-origin",mode:"same-origin"});
       }
+      async function fetchLANFirst(path, options = {}, directHeaders = options.headers) {
+        const localFetch = base => fetch(base+path,{cache:"no-store",...options,headers:directHeaders,credentials:"omit",mode:"cors",redirect:"error"});
+        if (lanManager && !proxyEnabled) {
+          try { return await localFetch(lanManager); }
+          catch (error) {
+            lanManager="";lastProbe=0;
+            if (options.method && options.method!=="GET") throw error;
+          }
+        }
+        const sameOrigin = credentials => fetch(path,{cache:"no-store",...options,credentials,mode:"same-origin"});
+        if (proxyEnabled) return sameOrigin("same-origin");
+        const response = await sameOrigin("omit");
+        if (response.headers.get("X-Timer-Login")!=="required") return response;
+        const base = await resolveLAN();
+        if (base) return localFetch(base);
+        const authenticated = await sameOrigin("same-origin");
+        if (authenticated.headers.get("X-Timer-Proxy")==="required") {
+          proxyEnabled=true;
+          $("proxyState").textContent="On";
+        }
+        return authenticated;
+      }
       async function request(path, options = {}) {
         const management=path.startsWith("/api/")&&!path.startsWith("/api/proxy/");
-        const localFetch=base=>fetch(base+path,{cache:"no-store",...options,credentials:"omit",mode:"cors",redirect:"error"});
-        let r;
-        if(management && lanManager && !proxyEnabled){
-          try{r=await localFetch(lanManager);}
-          catch(e){lanManager="";lastProbe=0;if(options.method && options.method!=="GET")throw e;}
-        }
-        if(!r)r=await fetch(path,{cache:"no-store",...options});
-        if(management && r.headers.get("X-Timer-Login")==="required"){
-          const base=await resolveLAN();
-          if(base){proxyEnabled=false;r=await localFetch(base);}
-          else promptForProxy();
-        }else if(management && r.headers.get("X-Timer-Proxy")==="required"){
-          if(!proxyEnabled && await resolveLAN()){$("proxyState").textContent="Off";}
-          else{proxyEnabled=true;$("proxyState").textContent="On";}
-        }else if(path.startsWith("/api/proxy/relay/") && r.status===401){promptForProxy();}
+        const r = management ? await fetchLANFirst(path,options) : await fetch(path,{cache:"no-store",...options});
+        if ((management && r.headers.get("X-Timer-Login")==="required") ||
+            (path.startsWith("/api/proxy/relay/") && r.status===401)) promptForProxy();
         const type=r.headers.get("content-type")||"", body=await r.text();
         let data;
         try {data=JSON.parse(body);} catch {}
@@ -1949,7 +1995,19 @@
         }
         renderCachedStatuses();
       }
+      let recheckingProxyLAN = false;
       async function refreshSavedList() {
+        if (proxyEnabled && !recheckingProxyLAN) {
+          recheckingProxyLAN = true;
+          try {
+            const base = await directLAN(true);
+            lanManager = base;
+            proxyEnabled = false;
+            proxyPromptShown = false;
+            $("proxyState").textContent = "Off";
+          } catch {}
+          finally { recheckingProxyLAN = false; }
+        }
         try { await load(); }
         catch (e) { $("discoveryStatus").textContent = "Could not refresh saved PCs: " + e.message; }
       }
@@ -2368,6 +2426,116 @@
         loadBillingReport();
       }
 
+      function billingExcelQuery() {
+        const {start, end} = consolidatedReportRange();
+        if (!start || !end || start > end) throw new Error("Select a valid billing period.");
+        return new URLSearchParams({
+          start, end, category:$("adminBillingCategory").value,
+          pc:$("adminBillingPC").value, customer:$("adminBillingCustomer").value,
+        });
+      }
+
+      async function billingDriveRequest(path, options = {}) {
+        const response = await fetch("/api/billing/drive/"+path,{method:"POST",mode:"same-origin",cache:"no-store",...options});
+        if (response.headers.get("X-Timer-Login")==="required") {
+          if (options.method !== "GET") showProxyLogin(false);
+          throw new Error("Sign in to this dashboard, then try again.");
+        }
+        const result = await response.json().catch(()=>null);
+        if (!response.ok || !result) throw new Error(result?.error || "Google Drive request failed (HTTP "+response.status+").");
+        return result;
+      }
+
+      async function refreshDriveSetup() {
+        try {
+          const result = await billingDriveRequest("status",{method:"GET"});
+          $("driveCredentialsButton").hidden = result.configured;
+        } catch {}
+      }
+
+      async function uploadDriveCredentials(input) {
+        const file = input.files?.[0];
+        input.value = "";
+        if (!file) return;
+        const status = $("billingExcelStatus");
+        const button = $("driveCredentialsButton");
+        button.disabled = true;
+        try {
+          await billingDriveRequest("credentials",{body:file,headers:{"Content-Type":"application/json"}});
+          button.hidden = true;
+          status.textContent = "Credentials saved on this PC. Click Connect Google Drive.";
+        } catch (error) {
+          status.textContent = error.message;
+        } finally {
+          button.disabled = false;
+        }
+      }
+
+      async function connectBillingDrive(button) {
+        const status = $("billingExcelStatus");
+        button.disabled = true;
+        try {
+          const result = await billingDriveRequest("connect");
+          window.location.assign(result.url);
+        } catch (error) {
+          status.textContent = error.message;
+        } finally {
+          button.disabled = false;
+        }
+      }
+
+      async function uploadBillingExcel(button) {
+        const status = $("billingExcelStatus");
+        button.disabled = true;
+        try {
+          const query = billingExcelQuery();
+          status.textContent = "Uploading Excel report to Google Drive…";
+          const result = await billingDriveRequest("upload?"+query);
+          const link = document.createElement("a");
+          link.href = result.url;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.textContent = "Open in Google Drive";
+          status.textContent = "Uploaded "+result.name+". ";
+          status.append(link);
+        } catch (error) {
+          status.textContent = error.message;
+        } finally {
+          button.disabled = false;
+        }
+      }
+
+      async function exportBillingExcel(button) {
+        const status = $("billingExcelStatus");
+        let query;
+        try { query = billingExcelQuery(); }
+        catch (error) { status.textContent = error.message; return; }
+        const start = query.get("start"), end = query.get("end");
+        const path = "/api/billing/export.xlsx?" + query;
+        button.disabled = true;
+        status.textContent = "Preparing Excel report…";
+        try {
+          const response = await fetchLANFirst(path);
+          if (response.headers.get("X-Timer-Login")==="required") promptForProxy();
+          if (!response.ok) {
+            const error = await response.json().catch(()=>null);
+            throw new Error(error?.error || "Excel export failed (HTTP "+response.status+").");
+          }
+          if (!(response.headers.get("content-type") || "").includes("spreadsheetml.sheet")) throw new Error("The dashboard did not return an Excel file.");
+          const url = URL.createObjectURL(await response.blob());
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = "billing-"+start+"-to-"+end+".xlsx";
+          link.click();
+          setTimeout(()=>URL.revokeObjectURL(url),1000);
+          status.textContent = "Excel report downloaded for "+(start===end ? start : start+" through "+end)+".";
+        } catch (error) {
+          status.textContent = error.message;
+        } finally {
+          button.disabled = false;
+        }
+      }
+
       function consolidatedReportRange() {
         const anchor = billingConsolidatedAnchor || billingTodayDate();
         if (billingConsolidatedPeriod === "day") return {start:anchor, end:anchor};
@@ -2601,7 +2769,7 @@
               .map(item => `${item.name || item.device_id}: ${!item.online ? "offline" : item.error || `${item.pending_records} pending`}`);
             status.textContent = `Showing ${report.range_start} through ${report.range_end}. Analytics may be incomplete until all registered PCs sync. ` +
               (affected.length ? affected.join(" | ") : "Synchronization status is unavailable.") +
-              " Collections are assigned by payment date; billed and outstanding use session start date (Asia/Kolkata).";
+              " Collections, billed and outstanding use the session start date (Asia/Kolkata).";
             status.className = "msg status alert";
           }
         } catch (e) {
@@ -2983,7 +3151,7 @@
         }
       }
 
-      async function loadBilling() {
+      async function loadBilling(background = false) {
         try {
           const previousCatalog = JSON.stringify(billingCatalog.entries);
           const catalog = await request("/api/pricing");
@@ -2994,8 +3162,7 @@
           if (previousCatalog !== JSON.stringify(billingCatalog.entries)) renderDashboard();
           renderBillingSessions(activeBillingSessions);
           await loadToday();
-          if (!$("billingReports").hidden) await Promise.all([loadBillingReport(), loadBillingAnalytics()]);
-          if (!$("adminBilling").hidden) await Promise.all([loadHistory(), loadBillingReport()]);
+          await refreshVisibleBillingPages(background);
           const summary = await request("/api/billing/summary"); 
           $("billingStatus").hidden = !!summary.enabled; $("billingStatus").textContent = summary.configuration_status || "Billing is disabled on this machine.";
         } catch (e) { $("billingStatus").hidden=false; $("billingStatus").textContent="Billing unavailable: "+e.message; }
@@ -3015,19 +3182,49 @@
         }
       }
 
+      function refreshVisibleBillingPages(background) {
+        const today = billingTodayDate();
+        const range = consolidatedReportRange();
+        const refreshEntries = !background || (range.start === today && range.end === today);
+        if (!$("billingReports").hidden) {
+          const analytics = billingAnalyticsRange();
+          const refreshAnalytics = !background || (analytics.end === today && analytics.start >= shiftBillingDate(today, 0, -30));
+          return Promise.all([refreshEntries && loadBillingReport(), refreshAnalytics && loadBillingAnalytics()]);
+        }
+        if (!$("adminBilling").hidden) {
+          const refreshHistory = !background || !$("historyDate").value || $("historyDate").value === today;
+          return Promise.all([refreshHistory && loadHistory(), refreshEntries && loadBillingReport()]);
+        }
+      }
+
+      let historyRequestID = 0, loadedHistoryDate = "";
       async function loadHistory() {
+        const picker = $("historyDate");
+        if (!picker.value) picker.value = billingTodayDate();
+        const date = picker.value;
+        const requestID = ++historyRequestID;
+        if (loadedHistoryDate !== date) {
+          historyBills = [];
+          renderHistory();
+          $("historyRows").innerHTML = "<tr><td colspan='10'>Loading sessions…</td></tr>";
+        }
         try {
-          const rows = await request("/api/sessions");
+          const rows = await request("/api/sessions?" + new URLSearchParams({date}));
+          if (requestID !== historyRequestID) return;
+          loadedHistoryDate = date;
           historyBills = Array.isArray(rows) ? rows : [];
           const selectedPC = $("historyPC").value;
           const systems = new Map(historyBills.map(session => [session.pc_id, session.pc_name || session.pc_id]));
           $("historyPC").innerHTML = `<option value>All systems</option>` +
             [...systems].sort((a,b) => a[1].localeCompare(b[1]))
               .map(([id,name]) => `<option value="${esc(id)}">${esc(name)}</option>`).join("");
-          $("historyPC").value = selectedPC;
+          $("historyPC").value = systems.has(selectedPC) ? selectedPC : "";
           renderHistory();
         } catch(e) {
-          olderBillsToReconcile=[];
+          if (requestID !== historyRequestID) return;
+          loadedHistoryDate = "";
+          historyBills = [];
+          renderHistory();
           $("historyRows").innerHTML = `<tr><td colspan='10'>${esc(e.message)}</td></tr>`;
         }
       }
@@ -3102,6 +3299,7 @@
       function showAdminBilling(){
         selected = null;
         showPage("adminBilling");
+        void refreshDriveSetup();
         syncConsolidatedPeriodControls();
         loadHistory();
         loadBillingReport();
@@ -3924,15 +4122,149 @@
       refreshSavedList();
       loadBilling();
       setInterval(refreshSavedList, 15000);
+      window.addEventListener?.("online", () => {
+        proxyEnabled=false;lanManager="";lastProbe=0;lastTimerProbe=0;proxyPromptShown=false;
+        void refreshSavedList();
+      });
       setInterval(() => {
-        if (!$("dashboard").hidden || activeBillingSessions.length) return loadBilling();
-        if (!$("billingReports").hidden) return Promise.all([loadBillingReport(), loadBillingAnalytics()]);
-        if (!$("adminBilling").hidden) return Promise.all([loadHistory(), loadBillingReport()]);
+        if (!$("dashboard").hidden || activeBillingSessions.length) return loadBilling(true);
+        if (!$("billingReports").hidden || !$("adminBilling").hidden) return refreshVisibleBillingPages(true);
         return loadToday();
       }, 15000);
       setInterval(falsePollingTick, 1000);
       setInterval(refreshReconcile,5000);
+      if (window.location?.href) {
+        const currentURL = new URL(window.location.href);
+        const outcome = currentURL.searchParams.get("drive");
+        if (["connected","cancelled","failed"].includes(outcome)) {
+          currentURL.searchParams.delete("drive");
+          window.history.replaceState(null,"",currentURL.toString());
+          showAdminBilling();
+          $("billingExcelStatus").textContent = {
+            connected:"Google Drive connected. Use Upload Excel to save a report.",
+            cancelled:"Google Drive connection cancelled.",
+            failed:"Google Drive could not connect. Check the OAuth client and try again."
+          }[outcome];
+        }
+      }
 
+    </script>
+
+    <button type="button" id="chat-launcher" aria-controls="dashboard-chat" aria-expanded="false">Chat</button>
+    <section id="dashboard-chat" aria-labelledby="chat-title" hidden>
+      <div class="chat-header">
+        <strong id="chat-title">Dashboard chat</strong>
+        <button type="button" id="chat-close" aria-label="Minimize chat">−</button>
+      </div>
+      <input id="chat-name" aria-label="Display name" placeholder="Display name" maxlength="32">
+      <div id="chat-messages" role="log" aria-label="Messages from the last 24 hours"></div>
+      <p id="chat-status" role="status"></p>
+      <form class="chat-compose" id="chat-form">
+        <input id="chat-text" aria-label="Message" placeholder="Write a message" maxlength="500" required autocomplete="off">
+        <button type="submit">Send</button>
+      </form>
+    </section>
+    <script>
+      (() => {
+        const byID = id => document.getElementById(id);
+        const panel = byID("dashboard-chat"), launcher = byID("chat-launcher");
+        const name = byID("chat-name"), input = byID("chat-text"), log = byID("chat-messages");
+        const form = byID("chat-form"), send = form.querySelector("button"), status = byID("chat-status");
+        const saved = key => { try { return localStorage.getItem(key); } catch { return null; } };
+        const save = (key, value) => { try { localStorage.setItem(key,value); } catch {} };
+        let browserID = saved("dashboard-chat-id");
+        if (!/^[a-f0-9]{32}$/.test(browserID || "")) {
+          browserID = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2,"0")).join("");
+          save("dashboard-chat-id", browserID);
+        }
+        name.value = saved("dashboard-chat-name") || "";
+        name.placeholder = "Guest " + browserID.slice(0,6).toUpperCase();
+        name.addEventListener("input", () => save("dashboard-chat-name", name.value));
+
+        let poll, loading = false, sending = false, previous = "";
+        async function chatRequest(options) {
+          const headers = new Headers(options?.headers);
+          headers.set("X-Floating-Timer-Chat","lan");
+          const response = await fetchLANFirst("/api/chat",options,headers);
+          if (response.status === 401) throw new Error("Sign in to this dashboard to use chat.");
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || "Chat is unavailable.");
+          return data;
+        }
+        async function refresh() {
+          if (panel.hidden || loading || sending) return;
+          loading = true;
+          try {
+            const messages = await chatRequest();
+            const snapshot = JSON.stringify(messages);
+            if (snapshot !== previous) {
+              const atBottom = !log.children.length || log.scrollHeight - log.scrollTop - log.clientHeight < 32;
+              const scroll = log.scrollTop;
+              const fragment = document.createDocumentFragment();
+              for (const message of messages) {
+                const row = document.createElement("div");
+                row.className = "chat-message";
+                const author = document.createElement("strong");
+                const time = document.createElement("time");
+                const text = document.createElement("div");
+                author.textContent = message.browser_id === browserID ? message.name + " (you)" : message.name;
+                time.dateTime = message.sent_at;
+                time.textContent = new Date(message.sent_at).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+                text.className = "chat-text";
+                text.textContent = message.text;
+                row.append(author,time,text);
+                fragment.append(row);
+              }
+              log.replaceChildren(fragment);
+              log.scrollTop = atBottom ? log.scrollHeight : scroll;
+              previous = snapshot;
+            }
+            if (status.dataset.source === "poll" || !status.textContent) {
+              status.textContent = messages.length ? "" : "No messages in the last 24 hours.";
+              status.dataset.source = "poll";
+            }
+          } catch (error) {
+            status.dataset.source = "poll";
+            status.textContent = error.message;
+          } finally {
+            loading = false;
+          }
+        }
+        launcher.addEventListener("click", () => {
+          panel.hidden = false;
+          launcher.hidden = true;
+          launcher.setAttribute("aria-expanded","true");
+          input.focus();
+          void refresh();
+          poll = setInterval(refresh, 2500);
+        });
+        function minimize() {
+          clearInterval(poll);
+          panel.hidden = true;
+          launcher.hidden = false;
+          launcher.setAttribute("aria-expanded","false");
+          launcher.focus();
+        }
+        byID("chat-close").addEventListener("click", minimize);
+        panel.addEventListener("keydown", event => { if (event.key === "Escape") minimize(); });
+        form.addEventListener("submit", async event => {
+          event.preventDefault();
+          const text = input.value.trim();
+          if (!text || sending) return;
+          sending = send.disabled = true;
+          try {
+            await chatRequest({method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({browser_id:browserID,name:name.value,text})});
+            if (input.value.trim() === text) input.value = "";
+            status.textContent = "";
+          } catch (error) {
+            status.dataset.source = "send";
+            status.textContent = error.message;
+          } finally {
+            sending = send.disabled = false;
+            void refresh();
+          }
+        });
+      })();
     </script>
   </body>
 </html>

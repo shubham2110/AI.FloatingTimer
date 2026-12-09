@@ -40,6 +40,7 @@ function harness(initial, settings = { pollIntervalSeconds: 1, falsePolling: fal
           },
           contains(token) { return this._set.has(token); },
         },
+        addEventListener() {},
         querySelectorAll() { return []; },
         focus() {}, append(){}, replaceChildren(){}, querySelector(){return null;}, insertBefore(){}, appendChild(){},
         setAttribute(name, value) { this.attributes[name] = String(value); },
@@ -99,7 +100,7 @@ function harness(initial, settings = { pollIntervalSeconds: 1, falsePolling: fal
     dispatchEvent() { return true; },
   });
   const contextObj = {
-    console, AbortController, URL, URLSearchParams,
+    console, AbortController, URL, URLSearchParams, crypto: require('node:crypto').webcrypto,
     performance: { now: () => now },
     localStorage: localStorageMock,
     sessionStorage: sessionStorageMock,
@@ -921,4 +922,38 @@ test('proxy mode sends host polls and on-behalf commands to same-origin register
  const calls=h.calls.filter(c=>c.url.startsWith("/api/proxy/relay/"));
  assert.deepEqual(calls.map(c=>c.url),["/api/proxy/relay/pc/host/status","/api/proxy/relay/pc/timer/pause"]);
  assert.ok(calls.every(c=>c.options.credentials==="same-origin"));
+});
+
+test('session history defaults to today and loads only the selected date', async () => {
+  const h = harness([]);
+  h.start();
+  const today = h.run('billingTodayDate()');
+  h.responses.set('/api/sessions?date=' + today, []);
+  h.responses.set('/api/sessions?date=2026-01-19', []);
+  await h.run('loadHistory()');
+  assert.equal(h.node('historyDate').value, today);
+  h.node('historyDate').value = '2026-01-19';
+  await h.run('loadHistory()');
+  assert.deepEqual(h.calls.filter(call => call.url.startsWith('/api/sessions?date=')).map(call => call.url),
+    ['/api/sessions?date=' + today, '/api/sessions?date=2026-01-19']);
+  assert.equal(h.calls.some(call => call.url === '/api/sessions'), false);
+});
+
+test('remembered proxy login is used only after direct LAN fails', async () => {
+  const h = harness([]);
+  h.start();
+  const attempts = [];
+  const unauthorized = {headers:{get:name=>name==="X-Timer-Login"?"required":null}};
+  const authorized = {headers:{get:name=>name==="X-Timer-Proxy"?"required":null}};
+  h.fetchOverride = async (url, options) => {
+    if (url.endsWith('/api/billing/report')) attempts.push([url,options.credentials]);
+    return url.startsWith("http") || options.credentials==="same-origin" ? authorized : unauthorized;
+  };
+  h.run('resolveLAN = async () => "http://192.168.1.20:18082"');
+  await h.run('fetchLANFirst("/api/billing/report")');
+  assert.deepEqual(attempts,[["/api/billing/report","omit"],["http://192.168.1.20:18082/api/billing/report","omit"]]);
+  attempts.length=0;
+  h.run('resolveLAN = async () => ""');
+  await h.run('fetchLANFirst("/api/billing/report")');
+  assert.deepEqual(attempts,[["/api/billing/report","omit"],["/api/billing/report","same-origin"]]);
 });

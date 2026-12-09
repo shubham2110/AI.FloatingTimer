@@ -306,7 +306,7 @@ func (s *BillingStore) reportRange(startDate, endDate string) (BillingReport, er
 	if end.Sub(start) > 3660*24*time.Hour {
 		return BillingReport{}, errors.New("date range cannot exceed 10 years")
 	}
-	sessions, err := s.sessions("", "")
+	sessions, err := s.sessionsInBillingDays(billingDayRange{startDate, endDate})
 	if err != nil {
 		return BillingReport{}, err
 	}

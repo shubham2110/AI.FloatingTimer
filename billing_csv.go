@@ -141,49 +141,104 @@ func (s *BillingStore) readBillingDirectory() ([]os.DirEntry, error) {
 	return os.ReadDir(s.path)
 }
 
-func (s *BillingStore) openLocked() (*dailyLedger, error) {
-	f := &dailyLedger{
+type billingDayRange struct {
+	first string
+	last  string // inclusive
+}
+
+func billingDaysBetween(start, end time.Time) billingDayRange {
+	return billingDayRange{start.Format(time.DateOnly), end.AddDate(0, 0, -1).Format(time.DateOnly)}
+}
+
+func (scope billingDayRange) contains(day string) bool {
+	return day >= scope.first && day <= scope.last
+}
+
+func billingDayInRanges(day string, ranges []billingDayRange) bool {
+	if len(ranges) == 0 {
+		return true
+	}
+	return slices.ContainsFunc(ranges, func(scope billingDayRange) bool { return scope.contains(day) })
+}
+
+func (s *BillingStore) walkBillingDays(visit func(path, day string, entry os.DirEntry) error) error {
+	files, err := s.readBillingDirectory()
+	if err != nil {
+		return err
+	}
+	check := func(dir string, entry os.DirEntry) error {
+		name := entry.Name()
+		if entry.IsDir() || filepath.Ext(name) != ".csv" {
+			return nil
+		}
+		day := strings.TrimSuffix(name, ".csv")
+		if _, err := time.Parse(time.DateOnly, day); err != nil {
+			return nil
+		}
+		path := filepath.Join(dir, name)
+		if err := visit(path, day, entry); err != nil {
+			return fmt.Errorf("%s: %w", path, err)
+		}
+		return nil
+	}
+	for _, entry := range files {
+		if !entry.IsDir() {
+			if err := check(s.path, entry); err != nil {
+				return err
+			}
+			continue
+		}
+		dir := filepath.Join(s.path, entry.Name())
+		days, err := os.ReadDir(dir)
+		if err != nil {
+			return err
+		}
+		for _, dailyFile := range days {
+			if err := check(dir, dailyFile); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (s *BillingStore) openLocked(ranges ...billingDayRange) (*dailyLedger, error) {
+	ledger := &dailyLedger{
 		changed: make(map[string]bool), changedPaths: make(map[string]bool), root: s.path,
 	}
-	files, err := s.readBillingDirectory()
+	err := s.walkBillingDays(func(path, day string, _ os.DirEntry) error {
+		if !billingDayInRanges(day, ranges) {
+			return nil
+		}
+		return ledger.readDay(path, day)
+	})
+	return ledger, err
+}
+func (s *BillingStore) sessionsInBillingDays(ranges ...billingDayRange) ([]Session, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.require(); err != nil {
+		return nil, err
+	}
+	var ledger *dailyLedger
+	var err error
+	if len(ranges) == 1 && ranges[0].first == ranges[0].last {
+		ledger, err = s.readDayLocked(ranges[0].first)
+	} else {
+		ledger, err = s.openLocked(ranges...)
+	}
 	if err != nil {
 		return nil, err
 	}
-	for _, entry := range files {
-		name := entry.Name()
-		if entry.IsDir() {
-			pcPath := filepath.Join(s.path, name)
-			pcFiles, err := os.ReadDir(pcPath)
-			if err != nil {
-				return nil, err
-			}
-			for _, pcFile := range pcFiles {
-				if pcFile.IsDir() || filepath.Ext(pcFile.Name()) != ".csv" {
-					continue
-				}
-				if _, err := time.Parse("2006-01-02.csv", pcFile.Name()); err != nil {
-					continue
-				}
-				path := filepath.Join(pcPath, pcFile.Name())
-				if err := f.readDay(path, pcFile.Name()[:10]); err != nil {
-					return nil, fmt.Errorf("%s: %w", path, err)
-				}
-			}
-			continue
-		}
-		if filepath.Ext(name) != ".csv" {
-			continue
-		}
-		if _, err := time.Parse("2006-01-02.csv", name); err != nil {
-			continue
-		}
-		path := filepath.Join(s.path, name)
-		if err := f.readDay(path, name[:10]); err != nil {
-			return nil, fmt.Errorf("%s: %w", name, err)
+	rows := make([]Session, 0, len(ledger.sessions))
+	for _, session := range ledger.sessions {
+		if session.Status != "removed" {
+			rows = append(rows, session)
 		}
 	}
-	return f, nil
+	return rows, nil
 }
+
 func (f *dailyLedger) readDay(path, day string) error {
 	file, err := os.Open(path)
 	if err != nil {
@@ -289,6 +344,7 @@ func (s *BillingStore) saveLocked(f *dailyLedger) error {
 		return err
 	}
 	s.publishActiveBillingStatus(f.sessions)
+	s.updateWrittenDailyTotalsLocked(f)
 	return nil
 }
 
@@ -319,14 +375,18 @@ func (s *BillingStore) saveBillingFilesLocked(f *dailyLedger) error {
 	return nil
 }
 
-func writeDayForSource(path, day string, f *dailyLedger) error {
+func billingSessionsForSource(path string, f *dailyLedger) []Session {
 	sessions := make([]Session, 0)
 	for i, session := range f.sessions {
 		if i < len(f.sourcePaths) && sameBillingPath(f.sourcePaths[i], path) {
 			sessions = append(sessions, session)
 		}
 	}
-	return writeDay(path, day, sessions)
+	return sessions
+}
+
+func writeDayForSource(path, day string, f *dailyLedger) error {
+	return writeDay(path, day, billingSessionsForSource(path, f))
 }
 
 func writeDay(path, day string, sessions []Session) error {

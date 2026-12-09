@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -121,5 +122,42 @@ func TestDirectLANProbeIsLocalAndInstanceSpecific(t *testing.T) {
 		if w.Code != test.status || (w.Code == 200 && !strings.Contains(w.Body.String(), p.instance)) {
 			t.Fatalf("%+v: %d", test, w.Code)
 		}
+	}
+}
+
+func TestRememberedProxyLoginSurvivesRestartAndLogout(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "auth.json")
+	p := newProxyService(file)
+	call := func(service *proxyService, action, body string, cookie *http.Cookie) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodPost, "https://portal.example/api/proxy/"+action, strings.NewReader(body))
+		r.Header.Set("Origin", "https://portal.example")
+		r.Header.Set("Content-Type", "application/json")
+		if cookie != nil {
+			r.AddCookie(cookie)
+		}
+		w := httptest.NewRecorder()
+		service.auth(w, r)
+		return w
+	}
+	login := call(p, "login", `{"Password":"Paradise`+configuredFriendlyName()+`","Remember":true}`, nil)
+	if login.Code != http.StatusOK {
+		t.Fatal(login.Body.String())
+	}
+	cookie := login.Result().Cookies()[0]
+	if !cookie.HttpOnly || !cookie.Secure || cookie.Expires.Before(time.Now().Add(29*24*time.Hour)) {
+		t.Fatal("remembered login must use a persistent secure HTTP-only cookie")
+	}
+	data, err := os.ReadFile(file + ".sessions.json")
+	if err != nil || strings.Contains(string(data), cookie.Value) || strings.Contains(string(data), "Paradise") {
+		t.Fatalf("expected only token digests in saved session data: %v", err)
+	}
+	restarted := newProxyService(file)
+	r := httptest.NewRequest(http.MethodGet, "https://portal.example/api/proxy/session", nil)
+	r.AddCookie(cookie)
+	if !restarted.valid(r) {
+		t.Fatal("saved login did not survive restart")
+	}
+	if w := call(restarted, "logout", "{}", cookie); w.Code != 200 || newProxyService(file).valid(r) {
+		t.Fatal("logout did not revoke the saved session")
 	}
 }

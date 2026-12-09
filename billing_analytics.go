@@ -27,6 +27,7 @@ type BillingAnalyticsDay struct {
 	GameAmount      int    `json:"game_amount"`
 	SnackAmount     int    `json:"snack_amount"`
 	CollectedAmount int    `json:"collected_amount"`
+	Outstanding     int    `json:"outstanding"`
 }
 
 type BillingAnalyticsWeek struct {
@@ -39,7 +40,7 @@ type BillingAnalyticsWeek struct {
 type BillingAnalyticsCategory struct {
 	Category             string `json:"category"`
 	SessionCount         int    `json:"session_count"`
-	StandaloneSnackSales int `json:"standalone_snack_sales"`
+	StandaloneSnackSales int    `json:"standalone_snack_sales"`
 	Minutes              int    `json:"minutes"`
 	GameAmount           int    `json:"game_amount"`
 	SnackAmount          int    `json:"snack_amount"`
@@ -87,44 +88,6 @@ func billingDateStart(value string) (time.Time, error) {
 	return date, nil
 }
 
-func sessionPaymentEvents(session Session) []paymentRecord {
-	events := append([]paymentRecord(nil), session.payments...)
-	if len(events) == 0 {
-		if session.AmountPaid == 0 {
-			return nil
-		}
-		timestamp := session.PaymentAt
-		if timestamp == "" {
-			timestamp = session.StartedAt
-		}
-		return []paymentRecord{{Timestamp: timestamp, Amount: session.AmountPaid}}
-	}
-
-	recorded := 0
-	for i := range events {
-		recorded += events[i].Amount
-		if events[i].Timestamp == "" {
-			events[i].Timestamp = session.PaymentAt
-			if events[i].Timestamp == "" {
-				events[i].Timestamp = session.StartedAt
-			}
-		}
-	}
-	initial := session.AmountPaid - recorded
-	if initial != 0 {
-		events = append(events, paymentRecord{Timestamp: session.StartedAt, Amount: initial})
-	}
-	return events
-}
-
-func billingAnalyticsForMonth(sessions []Session, month time.Time) (BillingAnalyticsSummary, []BillingAnalyticsDay) {
-	start := time.Date(month.Year(), month.Month(), 1, 0, 0, 0, 0, billingTimezone)
-	end := start.AddDate(0, 1, 0)
-	summary, days := billingAnalyticsForRange(sessions, start, end)
-	summary.Month = start.Format("2006-01")
-	return summary, days
-}
-
 func billingAnalyticsForRange(sessions []Session, start, end time.Time) (BillingAnalyticsSummary, []BillingAnalyticsDay) {
 	summary := BillingAnalyticsSummary{}
 	dayCount := int(end.Sub(start) / (24 * time.Hour))
@@ -164,16 +127,9 @@ func billingAnalyticsForRange(sessions []Session, start, end time.Time) (Billing
 				days[day].GameAmount += gameAmount
 			}
 			days[day].SnackAmount += session.Snacks
-		}
-
-		for _, payment := range sessionPaymentEvents(session) {
-			paidAt, err := sessionTimestamp(payment.Timestamp)
-			if err != nil || paidAt.Before(start) || !paidAt.Before(end) {
-				continue
-			}
-			summary.CollectedAmount += payment.Amount
-			day := dayIndices[paidAt.In(billingTimezone).Format(time.DateOnly)]
-			days[day].CollectedAmount += payment.Amount
+			days[day].Outstanding += max(0, session.FinalAmount-session.AmountPaid)
+			summary.CollectedAmount += session.AmountPaid
+			days[day].CollectedAmount += session.AmountPaid
 		}
 	}
 	return summary, days
@@ -244,54 +200,20 @@ func billingAnalyticsAvailableFilters(sessions []Session) ([]string, []BillingAn
 	return categoryList, pcList
 }
 
-func billingAnalyticsCategories(sessions []Session, start, end time.Time) []BillingAnalyticsCategory {
-	byCategory := make(map[string]*BillingAnalyticsCategory)
-	for _, session := range sessions {
-		category := strings.TrimSpace(session.Category)
-		if category == "" {
-			category = "Uncategorized"
-		}
-		started, startErr := sessionTimestamp(session.StartedAt)
-		startedInRange := startErr == nil && !started.Before(start) && started.Before(end)
-		payments := sessionPaymentEvents(session)
-		collected := 0
-		for _, payment := range payments {
-			paidAt, err := sessionTimestamp(payment.Timestamp)
-			if err == nil && !paidAt.Before(start) && paidAt.Before(end) {
-				collected += payment.Amount
-			}
-		}
-		if !startedInRange && collected == 0 {
-			continue
-		}
-		item := byCategory[category]
-		if item == nil {
-			item = &BillingAnalyticsCategory{Category: category}
-			byCategory[category] = item
-		}
-		item.CollectedAmount += collected
-		if !startedInRange {
-			continue
-		}
-		item.BilledAmount += session.FinalAmount
-		item.GameAmount += max(0, session.FinalAmount-session.Snacks)
-		item.SnackAmount += session.Snacks
-		if due := session.FinalAmount - session.AmountPaid; due > 0 {
-			item.Outstanding += due
-		}
-		if isStandaloneSnackSale(session) {
-			item.StandaloneSnackSales++
-		} else {
-			item.SessionCount++
-			item.Minutes += billingAnalyticsSessionMinutes(session)
-		}
+func (total *BillingAnalyticsCategory) addSession(session Session) {
+	total.CollectedAmount += session.AmountPaid
+	total.BilledAmount += session.FinalAmount
+	total.GameAmount += max(0, session.FinalAmount-session.Snacks)
+	total.SnackAmount += session.Snacks
+	if due := session.FinalAmount - session.AmountPaid; due > 0 {
+		total.Outstanding += due
 	}
-	result := make([]BillingAnalyticsCategory, 0, len(byCategory))
-	for _, item := range byCategory {
-		result = append(result, *item)
+	if isStandaloneSnackSale(session) {
+		total.StandaloneSnackSales++
+	} else {
+		total.SessionCount++
+		total.Minutes += billingAnalyticsSessionMinutes(session)
 	}
-	sort.Slice(result, func(i, j int) bool { return result[i].Category < result[j].Category })
-	return result
 }
 
 func billingAnalyticsWeeks(days []BillingAnalyticsDay) []BillingAnalyticsWeek {
@@ -370,30 +292,29 @@ func billingAnalyticsHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	sessions, err := billingStore.sessions("", "")
+	now := time.Now().In(billingTimezone)
+	thisStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, billingTimezone)
+	lastStart := thisStart.AddDate(0, -1, 0)
+	ranges := []billingDayRange{
+		billingDaysBetween(rangeStart, rangeEnd),
+		billingDaysBetween(lastStart, thisStart.AddDate(0, 1, 0)),
+		billingDaysBetween(selectedStart, selectedStart.AddDate(0, 1, 0)),
+	}
+	categoryFilter := strings.TrimSpace(r.URL.Query().Get("category"))
+	pcFilter := strings.TrimSpace(r.URL.Query().Get("pc"))
+	customerFilter := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("customer")))
+	totals, availableCategories, availablePCs, err := billingStore.analyticsByDay(ranges, customerFilter)
 	if err != nil {
 		writeBillingError(w, err)
 		return
 	}
-	availableCategories, availablePCs := billingAnalyticsAvailableFilters(sessions)
-	categoryFilter := strings.TrimSpace(r.URL.Query().Get("category"))
-	pcFilter := strings.TrimSpace(r.URL.Query().Get("pc"))
-	customerFilter := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("customer")))
-	filteredSessions := make([]Session, 0, len(sessions))
-	for _, session := range sessions {
-		if billingAnalyticsMatches(session, categoryFilter, pcFilter, customerFilter) {
-			filteredSessions = append(filteredSessions, session)
-		}
-	}
-
-	now := time.Now().In(billingTimezone)
-	thisStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, billingTimezone)
-	lastStart := thisStart.AddDate(0, -1, 0)
-	thisMonth, _ := billingAnalyticsForMonth(filteredSessions, thisStart)
-	lastMonth, _ := billingAnalyticsForMonth(filteredSessions, lastStart)
-	selected, _ := billingAnalyticsForMonth(filteredSessions, selectedStart)
-	rangeSummary, rangeDaily := billingAnalyticsForRange(filteredSessions, rangeStart, rangeEnd)
-	categories := billingAnalyticsCategories(filteredSessions, rangeStart, rangeEnd)
+	thisMonth, _, _ := totals.report(thisStart, thisStart.AddDate(0, 1, 0), categoryFilter, pcFilter)
+	thisMonth.Month = thisStart.Format("2006-01")
+	lastMonth, _, _ := totals.report(lastStart, thisStart, categoryFilter, pcFilter)
+	lastMonth.Month = lastStart.Format("2006-01")
+	selected, _, _ := totals.report(selectedStart, selectedStart.AddDate(0, 1, 0), categoryFilter, pcFilter)
+	selected.Month = selectedStart.Format("2006-01")
+	rangeSummary, rangeDaily, categories := totals.report(rangeStart, rangeEnd, categoryFilter, pcFilter)
 	averageDaily := float64(0)
 	if len(rangeDaily) > 0 {
 		averageDaily = float64(rangeSummary.CollectedAmount) / float64(len(rangeDaily))
@@ -407,20 +328,20 @@ func billingAnalyticsHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, BillingAnalyticsReport{
-		Month:                selectedStart.Format("2006-01"),
-		ThisMonth:            thisMonth,
-		LastMonth:            lastMonth,
-		SelectedMonth:        selected,
-		RangeStart:           rangeStart.Format(time.DateOnly),
-		RangeEnd:             rangeEnd.AddDate(0, 0, -1).Format(time.DateOnly),
+		Month:                 selectedStart.Format("2006-01"),
+		ThisMonth:             thisMonth,
+		LastMonth:             lastMonth,
+		SelectedMonth:         selected,
+		RangeStart:            rangeStart.Format(time.DateOnly),
+		RangeEnd:              rangeEnd.AddDate(0, 0, -1).Format(time.DateOnly),
 		RangeSummary:          rangeSummary,
 		AverageDailyCollected: averageDaily,
-		Daily:                rangeDaily,
-		Weekly:               billingAnalyticsWeeks(rangeDaily),
-		Categories:    categories,
-		AvailableCategories: availableCategories,
-		AvailablePCs:  availablePCs,
-		Complete:             complete,
+		Daily:                 rangeDaily,
+		Weekly:                billingAnalyticsWeeks(rangeDaily),
+		Categories:            categories,
+		AvailableCategories:   availableCategories,
+		AvailablePCs:          availablePCs,
+		Complete:              complete,
 		Devices:               devices,
 	})
 }

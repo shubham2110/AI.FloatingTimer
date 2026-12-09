@@ -329,3 +329,80 @@ func TestManualGamePriceAndSnacksArePaidOnClose(t *testing.T) {
 		t.Fatalf("bill=%+v err=%v", paid, err)
 	}
 }
+
+func TestReconcileInventoryMatchesAcrossBillingFolders(t *testing.T) {
+	configureBillingTest(t)
+	now := time.Now().In(billingTimezone)
+	day := now.Format(time.DateOnly)
+	first, err := billingStore.commitStart(Session{ID: "first", DeviceID: "PC4", PCName: "PC4", Status: "closed"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := billingStore.commitStart(Session{ID: "second", DeviceID: "PC4", PCName: "PC4", Status: "closed"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := billingStore.reconcileInventory(false, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := billingStore.path
+	for path, rows := range map[string][]Session{
+		filepath.Join(root, day+".csv"):     {first},
+		billingPCDayPath(root, "PC-4", day): {second},
+		billingPCDayPath(root, "PC4", day):  nil,
+	} {
+		if err := writeDay(path, day, rows); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 2 {
+		got, err := billingStore.reconcileInventory(false, 1)
+		key := "PC4/" + day
+		if err != nil || len(want) != 1 || len(got) != 1 || want[key].Hash == "" || got[key].Hash != want[key].Hash {
+			t.Fatalf("same records should match despite their paths: got %v want %v: %v", got, want, err)
+		}
+	}
+	if err := os.Remove(billingPCDayPath(root, "PC-4", day)); err != nil {
+		t.Fatal(err)
+	}
+	got, err := billingStore.reconcileInventory(false, 1)
+	if err != nil || got["PC4/"+day].Hash == want["PC4/"+day].Hash {
+		t.Fatalf("a missing bill must still change the checksum: %v, %v", got, err)
+	}
+	if added, err := billingStore.repairMissingRecords(reconcileRecords([]Session{first, second})); err != nil || added != 1 {
+		t.Fatalf("expected to repair one missing bill: %d, %v", added, err)
+	}
+	got, err = billingStore.reconcileInventory(false, 1)
+	if err != nil || got["PC4/"+day].Hash != want["PC4/"+day].Hash {
+		t.Fatalf("repaired bills should match: %v, %v", got, err)
+	}
+}
+
+func TestReconcileRestoresHeaderOnlyBillingDay(t *testing.T) {
+	configureBillingTest(t)
+	now := time.Now().In(billingTimezone)
+	day := now.Format(time.DateOnly)
+	restore := func() {
+		t.Helper()
+		r := httptest.NewRequest(http.MethodPost, "/internal/api/billing/reconcile/records?empty_folder=PC-4&day="+day, nil)
+		w := httptest.NewRecorder()
+		reconcileDayHandler(w, r)
+		if w.Code != http.StatusOK {
+			t.Fatalf("restore returned %d: %s", w.Code, w.Body)
+		}
+	}
+	restore()
+	inventory, err := billingStore.reconcileInventory(false, 1)
+	if err != nil || inventory["PC-4/"+day].Hash != emptyBillingDayHash {
+		t.Fatalf("expected header-only CSV in inventory: %v, %v", inventory, err)
+	}
+	if _, err := billingStore.commitStart(Session{ID: "keep", DeviceID: "PC4", PCName: "PC-4", Status: "closed"}, now); err != nil {
+		t.Fatal(err)
+	}
+	restore()
+	rows, err := reconcileDayRecords(day)
+	if err != nil || len(rows) != 1 || rows[0].Session.ID != "keep" {
+		t.Fatalf("restore should preserve a populated CSV: %v, %v", rows, err)
+	}
+}

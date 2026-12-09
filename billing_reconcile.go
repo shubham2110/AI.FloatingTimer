@@ -10,6 +10,7 @@ import (
 	"maps"
 
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -31,6 +32,17 @@ type reconcileDay struct {
 }
 
 type reconcileInventory map[string]reconcileDay
+
+// Cached per physical CSV. An empty map represents a header-only file.
+type reconcileFile struct {
+	Modified int64             `json:"modified"`
+	Size     int64             `json:"size"`
+	Groups   map[string]string `json:"groups"`
+}
+
+func reconcileRecordFolder(record Session) string {
+	return billingPCFolderName(record.PCName)
+}
 
 func reconcileDigest(v any) string {
 	data, _ := json.Marshal(v)
@@ -62,6 +74,8 @@ func reconcileRecords(sessions []Session) []reconcileRecord {
 	return out
 }
 
+var emptyBillingDayHash = reconcileDigest([]reconcileRecord{})
+
 func (s *BillingStore) reconcileInventory(all bool, ranges ...int) (reconcileInventory, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -69,6 +83,7 @@ func (s *BillingStore) reconcileInventory(all bool, ranges ...int) (reconcileInv
 		return nil, err
 	}
 	result := reconcileInventory{}
+	sources := map[string][]string{}
 	cutoff := time.Now().In(billingTimezone).AddDate(0, 0, 1-reconcileDays(ranges)).Format(time.DateOnly)
 	folders, err := s.readBillingDirectory()
 	if err != nil {
@@ -86,13 +101,13 @@ func (s *BillingStore) reconcileInventory(all bool, ranges ...int) (reconcileInv
 		if err != nil {
 			return nil, err
 		}
-		cache := reconcileInventory{}
+		cache := map[string]reconcileFile{}
 		cachePath := filepath.Join(path, "checksums.txt")
 		if data, e := os.ReadFile(cachePath); e == nil {
 			_ = json.Unmarshal(data, &cache)
 		}
 		if cache == nil {
-			cache = reconcileInventory{}
+			cache = map[string]reconcileFile{}
 		}
 		changed := false
 		for _, entry := range entries {
@@ -109,16 +124,35 @@ func (s *BillingStore) reconcileInventory(all bool, ranges ...int) (reconcileInv
 			}
 			stamp := info.ModTime().UnixNano()
 			item := cache[day]
-			if all || item.Hash == "" || item.Modified != stamp || item.Size != info.Size() {
+			file := filepath.Join(path, entry.Name())
+			if all || item.Groups == nil || item.Modified != stamp || item.Size != info.Size() {
 				f := dailyLedger{}
-				if err := f.readDay(filepath.Join(path, entry.Name()), day); err != nil {
+				if err := f.readDay(file, day); err != nil {
 					return nil, err
 				}
-				item = reconcileDay{stamp, info.Size(), reconcileDigest(reconcileRecords(f.sessions))}
-				changed = changed || item != cache[day]
+				groups := map[string][]Session{}
+				for _, row := range f.sessions {
+					folder := reconcileRecordFolder(row)
+					groups[folder] = append(groups[folder], row)
+				}
+				item = reconcileFile{Modified: stamp, Size: info.Size(), Groups: map[string]string{}}
+				for folder, rows := range groups {
+					item.Groups[folder] = reconcileDigest(reconcileRecords(rows))
+				}
+				changed = changed || item.Modified != cache[day].Modified || item.Size != cache[day].Size || !maps.Equal(item.Groups, cache[day].Groups) || cache[day].Groups == nil
 				cache[day] = item
 			}
-			result[dir+"/"+day] = reconcileDay{Hash: item.Hash}
+			if len(item.Groups) == 0 {
+				key := dir + "/" + day
+				if _, exists := result[key]; !exists {
+					result[key] = reconcileDay{Hash: emptyBillingDayHash}
+				}
+			}
+			for folder, hash := range item.Groups {
+				key := folder + "/" + day
+				result[key] = reconcileDay{Hash: hash}
+				sources[key] = append(sources[key], file)
+			}
 		}
 		if changed {
 			data, _ := json.MarshalIndent(cache, "", "  ")
@@ -138,6 +172,26 @@ func (s *BillingStore) reconcileInventory(all bool, ranges ...int) (reconcileInv
 				return nil, err
 			}
 		}
+	}
+	// Legacy files can split one PC's day across multiple physical CSVs.
+	for key, files := range sources {
+		if len(files) == 1 {
+			continue
+		}
+		folder, day, _ := strings.Cut(key, "/")
+		ledger := dailyLedger{}
+		for _, file := range files {
+			if err := ledger.readDay(file, day); err != nil {
+				return nil, err
+			}
+		}
+		var rows []Session
+		for _, row := range ledger.sessions {
+			if reconcileRecordFolder(row) == folder {
+				rows = append(rows, row)
+			}
+		}
+		result[key] = reconcileDay{Hash: reconcileDigest(reconcileRecords(rows))}
 	}
 	return result, nil
 }
@@ -293,6 +347,20 @@ func startReconciliationChecks() {
 }
 
 func reconcileDayHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodPost && r.URL.Query().Has("empty_folder") {
+		folder := r.URL.Query().Get("empty_folder")
+		day := r.URL.Query().Get("day")
+		if !validEmptyBillingDay(folder, day) {
+			http.Error(w, "invalid billing folder or day", http.StatusBadRequest)
+			return
+		}
+		if err := billingStore.ensureEmptyBillingDay(folder, day); err != nil {
+			writeBillingError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, 0)
+		return
+	}
 	if r.Method == http.MethodPost {
 		var rows []reconcileRecord
 		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<20)).Decode(&rows) != nil {
@@ -333,6 +401,24 @@ func reconcileDayHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 // Copy only missing sessions. Different versions remain visible for review.
+func validEmptyBillingDay(folder, day string) bool {
+	_, err := time.Parse(time.DateOnly, day)
+	return err == nil && (folder == "." || (filepath.IsLocal(folder) && billingPCFolderName(folder) == folder))
+}
+
+func (s *BillingStore) ensureEmptyBillingDay(folder, day string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.require(); err != nil {
+		return err
+	}
+	path := filepath.Join(s.path, folder, day+".csv")
+	if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return writeDay(path, day, nil)
+}
+
 func (s *BillingStore) repairMissingRecords(records []reconcileRecord) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -634,6 +720,12 @@ func repairReachablePeers(all bool, ranges ...int) error {
 	}
 	peers := []participant{}
 	days := map[string]bool{}
+	emptyDays := map[string]bool{}
+	for key, item := range local {
+		if item.Hash == emptyBillingDayHash {
+			emptyDays[key] = true
+		}
+	}
 	seen := map[string]bool{}
 	for _, pc := range store.list() {
 		endpoint, err := billingPeerEndpoint(pc, "")
@@ -646,9 +738,14 @@ func repairReachablePeers(all bool, ranges ...int) error {
 			continue
 		}
 		peers = append(peers, participant{pc, inventory})
+		for key, item := range inventory {
+			if item.Hash == emptyBillingDayHash {
+				emptyDays[key] = true
+			}
+		}
 		for _, pair := range [][2]reconcileInventory{{local, inventory}, {inventory, local}} {
 			for key, digest := range pair[0] {
-				if pair[1][key].Hash != digest.Hash && len(key) >= 10 {
+				if digest.Hash != emptyBillingDayHash && pair[1][key].Hash != digest.Hash && len(key) >= 10 {
 					day := key[len(key)-10:]
 					if _, err := time.Parse(time.DateOnly, day); err == nil {
 						days[day] = true
@@ -726,6 +823,28 @@ func repairReachablePeers(all bool, ranges ...int) error {
 					repairErrors = append(repairErrors, err)
 					break
 				}
+			}
+		}
+	}
+	// Create header-only files after merging records, so real bills take precedence.
+	for key := range emptyDays {
+		folder, day, ok := strings.Cut(key, "/")
+		if !ok || !validEmptyBillingDay(folder, day) {
+			continue
+		}
+		if _, exists := local[key]; !exists {
+			if err := billingStore.ensureEmptyBillingDay(folder, day); err != nil {
+				repairErrors = append(repairErrors, err)
+			}
+		}
+		path := "/internal/api/billing/reconcile/records?day=" + day + "&empty_folder=" + url.QueryEscape(folder)
+		for _, peer := range peers {
+			if _, exists := peer.inventory[key]; exists {
+				continue
+			}
+			var applied int
+			if err := callBillingPeer(peer.pc, http.MethodPost, path, nil, &applied); err != nil {
+				repairErrors = append(repairErrors, err)
 			}
 		}
 	}

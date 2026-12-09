@@ -17,6 +17,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 
@@ -25,25 +26,29 @@ import (
 	"time"
 )
 
-const proxyCookie = "floating_timer_proxy"
+const proxyCookie = "floating_timer_proxy_session"
+const proxyRememberDuration = 30 * 24 * time.Hour
 
 type proxyCredential struct {
 	Salt string
 	Hash string
 }
 type proxyService struct {
-	instance string
-	mu       sync.Mutex
-	file     string
-	sessions map[string]time.Time
-	failures int
-	window   time.Time
-	client   *http.Client
+	instance   string
+	mu         sync.Mutex
+	file       string
+	sessions   map[string]time.Time
+	remembered map[string]time.Time
+	failures   int
+	window     time.Time
+	client     *http.Client
 }
 
 func newProxyService(file string) *proxyService {
 
-	return &proxyService{instance: billingNodeInstance, file: file, sessions: make(map[string]time.Time), client: &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{Proxy: nil, IdleConnTimeout: 30 * time.Second}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	p := &proxyService{instance: billingNodeInstance, file: file, sessions: make(map[string]time.Time), client: &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{Proxy: nil, IdleConnTimeout: 30 * time.Second}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	p.loadRemembered()
+	return p
 }
 func proxyLAN(r *http.Request) bool {
 	// Forwarding headers never grant LAN privileges.
@@ -162,6 +167,73 @@ func proxyOrigin(r *http.Request) bool {
 	origin, err := url.Parse(r.Header.Get("Origin"))
 	return err == nil && (origin.Scheme == "http" || origin.Scheme == "https") && strings.EqualFold(origin.Host, r.Host)
 }
+
+type rememberedProxySessions struct {
+	PasswordRevision string               `json:"password_revision"`
+	Sessions         map[string]time.Time `json:"sessions"`
+}
+
+func proxyTokenDigest(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
+func (p *proxyService) passwordRevision() string {
+	data, err := os.ReadFile(p.file)
+	if errors.Is(err, os.ErrNotExist) {
+		return proxyTokenDigest("default:" + configuredFriendlyName())
+	}
+	if err != nil {
+		return ""
+	}
+	return proxyTokenDigest("configured:" + string(data))
+}
+
+func (p *proxyService) loadRemembered() {
+	p.remembered = make(map[string]time.Time)
+	var saved rememberedProxySessions
+	data, err := os.ReadFile(p.file + ".sessions.json")
+	revision := p.passwordRevision()
+	if err == nil && revision != "" && json.Unmarshal(data, &saved) == nil && saved.PasswordRevision == revision {
+		for digest, expiry := range saved.Sessions {
+			if time.Now().Before(expiry) {
+				p.remembered[digest] = expiry
+			}
+		}
+	}
+}
+
+func (p *proxyService) saveRememberedLocked() error {
+	revision := p.passwordRevision()
+	if revision == "" {
+		return errors.New("could not read proxy password settings")
+	}
+	for digest, expiry := range p.remembered {
+		if !time.Now().Before(expiry) {
+			delete(p.remembered, digest)
+		}
+	}
+	file, err := os.CreateTemp(filepath.Dir(p.file), ".proxy-sessions-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(file.Name())
+	err = json.NewEncoder(file).Encode(rememberedProxySessions{revision, p.remembered})
+	if err := errors.Join(err, file.Close()); err != nil {
+		return err
+	}
+	return os.Rename(file.Name(), p.file+".sessions.json")
+}
+
+func (p *proxyService) sessionStatus(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if r.Method != http.MethodGet {
+		http.Error(w, "GET required", http.StatusMethodNotAllowed)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"signed_in": p.valid(r)})
+}
+
 func (p *proxyService) valid(r *http.Request) bool {
 	c, err := r.Cookie(proxyCookie)
 	if err != nil {
@@ -169,7 +241,8 @@ func (p *proxyService) valid(r *http.Request) bool {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return time.Now().Before(p.sessions[c.Value])
+	now := time.Now()
+	return now.Before(p.sessions[c.Value]) || now.Before(p.remembered[proxyTokenDigest(c.Value)])
 }
 func proxyHash(password string, salt []byte) []byte {
 	key, _ := pbkdf2.Key(sha256.New, password, salt, 600000, 32)
@@ -208,16 +281,27 @@ func (p *proxyService) auth(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/api/proxy/logout" {
 		if cookie, err := r.Cookie(proxyCookie); err == nil {
 			p.mu.Lock()
+			digest := proxyTokenDigest(cookie.Value)
+			if expiry, ok := p.remembered[digest]; ok {
+				delete(p.remembered, digest)
+				if err := p.saveRememberedLocked(); err != nil {
+					p.remembered[digest] = expiry
+					p.mu.Unlock()
+					http.Error(w, "could not revoke remembered proxy login", http.StatusInternalServerError)
+					return
+				}
+			}
 			delete(p.sessions, cookie.Value)
 			p.mu.Unlock()
 		}
-		http.SetCookie(w, &http.Cookie{Name: proxyCookie, Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode})
+		http.SetCookie(w, &http.Cookie{Name: proxyCookie, Path: "/api", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode})
 		writeJSON(w, 200, true)
 		return
 	}
 	var q struct {
 		Password    string
 		NewPassword string
+		Remember    bool
 	}
 	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&q) != nil || q.Password == "" {
 		http.Error(w, "enter the node password", 400)
@@ -252,6 +336,7 @@ func (p *proxyService) auth(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		clear(p.sessions)
+		clear(p.remembered)
 	}
 	p.failures = 0
 	expiry := now.Add(8 * time.Hour)
@@ -260,12 +345,36 @@ func (p *proxyService) auth(w http.ResponseWriter, r *http.Request) {
 			delete(p.sessions, token)
 		}
 	}
-	if old, err := r.Cookie(proxyCookie); err == nil {
+	old, _ := r.Cookie(proxyCookie)
+	token := rand.Text()
+	var oldDigest string
+	var oldExpiry time.Time
+	if old != nil {
+		oldDigest = proxyTokenDigest(old.Value)
+		oldExpiry = p.remembered[oldDigest]
+		delete(p.remembered, oldDigest)
+	}
+	if q.Remember && !change {
+		expiry = now.Add(proxyRememberDuration)
+		p.remembered[proxyTokenDigest(token)] = expiry
+	}
+	if (q.Remember && !change) || !oldExpiry.IsZero() {
+		if err := p.saveRememberedLocked(); err != nil {
+			delete(p.remembered, proxyTokenDigest(token))
+			if !oldExpiry.IsZero() {
+				p.remembered[oldDigest] = oldExpiry
+			}
+			http.Error(w, "could not save remembered proxy login", http.StatusInternalServerError)
+			return
+		}
+	}
+	if old != nil {
 		delete(p.sessions, old.Value)
 	}
-	token := rand.Text()
-	p.sessions[token] = expiry
-	http.SetCookie(w, &http.Cookie{Name: proxyCookie, Value: token, HttpOnly: true, Secure: strings.HasPrefix(r.Header.Get("Origin"), "https://"), SameSite: http.SameSiteStrictMode, Path: "/", Expires: expiry})
+	if !q.Remember || change {
+		p.sessions[token] = expiry
+	}
+	http.SetCookie(w, &http.Cookie{Name: proxyCookie, Value: token, HttpOnly: true, Secure: strings.HasPrefix(r.Header.Get("Origin"), "https://"), SameSite: http.SameSiteStrictMode, Path: "/api", Expires: expiry})
 	writeJSON(w, 200, true)
 }
 func proxyDestination(pc PC, service, action, method string) (string, error) {
@@ -363,7 +472,7 @@ func (p *proxyService) relay(w http.ResponseWriter, r *http.Request) {
 func (p *proxyService) protect(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := r.URL.Path
-		if !proxyLAN(r) && path != "/" && !strings.HasPrefix(path, "/api/proxy/") {
+		if !proxyLAN(r) && path != "/" && !strings.HasPrefix(path, "/api/proxy/") && !(path == billingDriveCallback && r.Method == http.MethodGet) {
 			trustedLAN := forwardedLAN(r)
 			if strings.HasPrefix(path, "/internal/") || (!trustedLAN && !p.valid(r)) {
 				w.Header().Set("X-Timer-Login", "required")

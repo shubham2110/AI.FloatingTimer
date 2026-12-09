@@ -315,6 +315,7 @@ type BillingStore struct {
 	deviceID     string
 
 	syncStatuses []BillingDeviceStatus
+	dailyTotals  *dailyTotalsCache
 }
 
 var billingStore BillingStore
@@ -324,6 +325,7 @@ func (s *BillingStore) open(c BillingConfig) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.enabled = c.Enabled
+	s.dailyTotals = nil
 	if !s.enabled {
 		return nil
 	}
@@ -345,6 +347,9 @@ func (s *BillingStore) open(c BillingConfig) error {
 		return err
 	}
 	s.publishActiveBillingStatus(ledger.sessions)
+	if _, err := s.refreshDailyTotalsLocked(nil); err != nil {
+		logf("billing", "could not warm daily totals cache: %v", err)
+	}
 	return nil
 }
 func sessionTimestamp(value string) (time.Time, error) {
@@ -2345,6 +2350,7 @@ func registerBillingHandlers(mux *http.ServeMux) {
 	mux.HandleFunc("/api/billing/download", downloadBilling)
 	mux.HandleFunc("/api/billing/sync", billingSyncHandler)
 	mux.HandleFunc("/api/billing/report", billingReportHandler)
+	mux.HandleFunc("/api/billing/export.xlsx", billingExcelHandler)
 	mux.HandleFunc("/api/billing/analytics", billingAnalyticsHandler)
 	mux.HandleFunc("/api/billing/snacks/no-pc", noPCSnackSaleHandler)
 	mux.HandleFunc("/internal/api/billing/sync/pending", billingSyncPendingHandler)
@@ -2360,6 +2366,20 @@ func registerBillingHandlers(mux *http.ServeMux) {
 func sessionsHandler(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
+		day := r.URL.Query().Get("date")
+		if day != "" {
+			if _, err := billingDateStart(day); err != nil {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+				return
+			}
+			rows, err := billingStore.sessionsInBillingDays(billingDayRange{day, day})
+			if err != nil {
+				writeBillingError(w, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, rows)
+			return
+		}
 		x, err := billingStore.sessions(r.URL.Query().Get("search"), r.URL.Query().Get("payment_status"), r.URL.Query().Get("status"))
 		if err != nil {
 			writeBillingError(w, err)

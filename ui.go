@@ -61,6 +61,7 @@ func startManagementService(listener net.Listener) {
 		mux.HandleFunc(path, proxy.auth)
 	}
 	mux.HandleFunc("/api/proxy/network", proxy.networkProbe)
+	mux.HandleFunc("/api/proxy/session", proxy.sessionStatus)
 	mux.HandleFunc("/api/proxy/local-probe", proxy.networkProbe)
 	mux.HandleFunc("/api/proxy/relay/", proxy.relay)
 	mux.HandleFunc("/api/health", healthHandler)
@@ -72,6 +73,9 @@ func startManagementService(listener net.Listener) {
 	registerDiscoveryHandlers(mux)
 	mux.HandleFunc("/api/themes", themesHandler)
 	registerBillingHandlers(mux)
+	registerBillingDrive(mux, proxy)
+	chat := &dashboardChat{path: appDataPath("dashboard_chat.jsonl")}
+	mux.HandleFunc("/api/chat", chat.serveHTTP)
 	server := &http.Server{
 		Addr: fmt.Sprintf(":%d", appConfig.UIDiscoveryPort), Handler: requestLogMiddleware(proxy.protect(cors(headers(mux)))),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second,
@@ -161,7 +165,7 @@ func servePage(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
 	w.Header().Set("Pragma", "no-cache")
 	w.Header().Set("Expires", "0")
-	_, _ = io.WriteString(w, pageHTML)
+	_, _ = io.WriteString(w, strings.Replace(pageHTML, "__DASHBOARD_VERSION__", dashboardVersion, 1))
 }
 
 func readPC(r *http.Request) (PC, error) {
@@ -349,6 +353,8 @@ func handleRecord(w http.ResponseWriter, r *http.Request, id string) {
 		writeJSON(w, status, pc)
 	}
 }
+
+const dashboardVersion = "2.0.2"
 
 //go:embed ui.html
 var pageHTML string
