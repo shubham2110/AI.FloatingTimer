@@ -428,24 +428,10 @@ func writeDayCSV(output io.Writer, day string, sessions []Session) error {
 		if d != day {
 			continue
 		}
-		manual := ""
-		if x.ManualPrice != nil {
-			manual = strconv.Itoa(*x.ManualPrice)
-		}
-		records := x.payments
-		if len(records) == 0 && x.ResumeMarker != nil {
-			records = []paymentRecord{*x.ResumeMarker}
-		}
-		payments, err := json.Marshal(records)
+		row, err := billingCSVRow(x)
 		if err != nil {
 			return err
 		}
-		row := append(rowFor(x), x.DeviceID, x.SyncedUpdatedAt, strconv.Itoa(x.ActualDurationSeconds), manual, string(payments), strconv.FormatBool(x.TimeCorrected))
-		continued, err := json.Marshal(x.Continued)
-		if err != nil {
-			return err
-		}
-		row = append(row, string(continued), strconv.Itoa(x.Snacks))
 		if err := w.Write(row); err != nil {
 			return err
 		}
@@ -518,4 +504,26 @@ func (s *BillingStore) saveBillEdit(f *dailyLedger, index int, x Session) error 
 		return errors.Join(err, rollbackErr)
 	}
 	return nil
+}
+
+func billingCSVRow(x Session) ([]string, error) {
+	manual := ""
+	if x.ManualPrice != nil {
+		manual = strconv.Itoa(*x.ManualPrice)
+	}
+	records := x.payments
+	if len(records) == 0 && x.ResumeMarker != nil {
+		records = []paymentRecord{*x.ResumeMarker}
+	}
+	payments, err := json.Marshal(records)
+	if err != nil {
+		return nil, err
+	}
+	row := append(rowFor(x), x.DeviceID, x.SyncedUpdatedAt, strconv.Itoa(x.ActualDurationSeconds), manual, string(payments), strconv.FormatBool(x.TimeCorrected))
+	continued, err := json.Marshal(x.Continued)
+	if err != nil {
+		return nil, err
+	}
+	row = append(row, string(continued), strconv.Itoa(x.Snacks))
+	return row, nil
 }

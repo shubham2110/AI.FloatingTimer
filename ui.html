@@ -907,6 +907,7 @@
                 onclick="syncBillingNow('syncBillingAdminButton')">Sync PCs</button>
               <button type="button" onclick="exportBillingExcel(this)">Download Excel</button>
               <button type="button" onclick="uploadBillingExcel(this)">Upload Excel</button>
+              <button type="button" onclick="uploadBillingExcel(this,true)">Upload full billing history</button>
               <button type="button" onclick="connectBillingDrive(this)">Connect Google Drive</button>
               <button type="button" id="driveCredentialsButton" onclick="$('driveCredentialsFile').click()">Upload Google credentials</button>
               <input type="file" id="driveCredentialsFile" accept=".json,application/json" onchange="uploadDriveCredentials(this)" hidden>
@@ -2484,13 +2485,14 @@
         }
       }
 
-      async function uploadBillingExcel(button) {
+      async function uploadBillingExcel(button, full = false) {
+        if (full && !confirm("Upload all stored billing days and customer transactions to the connected Google Drive account?")) return;
         const status = $("billingExcelStatus");
         button.disabled = true;
         try {
-          const query = billingExcelQuery();
-          status.textContent = "Uploading Excel report to Google Drive…";
-          const result = await billingDriveRequest("upload?"+query);
+          const path = full ? "upload-full" : "upload?"+billingExcelQuery();
+          status.textContent = full ? "Preparing and uploading full billing history…" : "Uploading Excel report to Google Drive…";
+          const result = await billingDriveRequest(path);
           const link = document.createElement("a");
           link.href = result.url;
           link.target = "_blank";

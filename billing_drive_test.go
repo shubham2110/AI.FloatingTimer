@@ -7,6 +7,7 @@ import (
 	"io"
 	"mime"
 	"mime/multipart"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -131,5 +132,47 @@ func TestBillingDriveSetupAndUpload(t *testing.T) {
 	d.upload(w, request("POST", "/api/billing/drive/upload?start=2026-11-30&end=2026-12-09", ""))
 	if w.Code != 201 || uploaded != 1 || !strings.Contains(w.Body.String(), "file-1") {
 		t.Fatalf("upload failed: %d %s", w.Code, w.Body)
+	}
+	w = httptest.NewRecorder()
+	d.upload(w, request("POST", "/api/billing/drive/upload-full", ""))
+	if w.Code != 201 || uploaded != 2 || !strings.Contains(w.Body.String(), "billing-full-history-") {
+		t.Fatalf("full upload failed: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestDriveCredentialsAcceptDirectLANWithoutProxyPassword(t *testing.T) {
+	addresses := localIPv4s()
+	if len(addresses) == 0 {
+		t.Skip("no LAN address available")
+	}
+	ip := addresses[0].String()
+	host := net.JoinHostPort(ip, "18102")
+	d := &billingDrive{clientPath: filepath.Join(t.TempDir(), billingDriveCredentials)}
+	proxy := newProxyService(filepath.Join(t.TempDir(), "proxy.json"))
+	// The setup address and the later OAuth callback can be different.
+	const config = `{"web":{"client_id":"example-id","client_secret":"example-secret","redirect_uris":["https://portal.example/api/billing/drive/callback"]}}`
+	for _, tc := range []struct {
+		name, peer, origin string
+		forwarded          bool
+		want               int
+	}{
+		{"outside", "203.0.113.10", "http://" + host, false, http.StatusForbidden},
+		{"cross-origin", ip, "https://unrelated.example", false, http.StatusForbidden},
+		{"untrusted forwarding", ip, "http://" + host, true, http.StatusForbidden},
+		{"direct LAN", ip, "http://" + host, false, http.StatusCreated},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "http://"+host+"/api/billing/drive/credentials", strings.NewReader(config))
+			req.RemoteAddr = net.JoinHostPort(tc.peer, "12345")
+			req.Header.Set("Origin", tc.origin)
+			if tc.forwarded {
+				req.Header.Set("X-Forwarded-For", ip)
+			}
+			response := httptest.NewRecorder()
+			d.uploadCredentials(response, req, proxy)
+			if response.Code != tc.want {
+				t.Fatalf("got %d want %d: %s", response.Code, tc.want, response.Body)
+			}
+		})
 	}
 }

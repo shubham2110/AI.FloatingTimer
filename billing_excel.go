@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -61,8 +62,10 @@ func buildBillingExcel(query url.Values) ([]byte, string, error) {
 }
 
 type billingExcelSheet struct {
-	name string
-	data strings.Builder
+	name       string
+	data       strings.Builder
+	columns    string
+	autoFilter string
 }
 
 type billingExcelCell struct {
@@ -78,13 +81,25 @@ func excelFormula(formula string, value, style int) billingExcelCell {
 	return billingExcelCell{formula: formula, value: value, style: style}
 }
 
+func excelColumn(number int) string {
+	var letters [3]byte
+	index := len(letters)
+	for number > 0 {
+		number--
+		index--
+		letters[index] = byte('A' + number%26)
+		number /= 26
+	}
+	return string(letters[index:])
+}
+
 func (s *billingExcelSheet) row(number int, cells ...billingExcelCell) {
 	fmt.Fprintf(&s.data, `<row r="%d">`, number)
 	for i, cell := range cells {
 		if cell == (billingExcelCell{}) {
 			continue
 		}
-		ref := fmt.Sprintf("%c%d", 'B'+i, number)
+		ref := excelColumn(i+2) + strconv.Itoa(number)
 		fmt.Fprintf(&s.data, `<c r="%s" s="%d"`, ref, cell.style)
 		switch {
 		case cell.formula != "":
@@ -204,7 +219,15 @@ func packageBillingExcel(output io.Writer, sheets []*billingExcelSheet) error {
 		types += fmt.Sprintf(`<Override PartName="/xl/%s" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`, part)
 		book += fmt.Sprintf(`<sheet name="%s" sheetId="%d" r:id="rId%d"/>`, sheet.name, index, index)
 		rels += fmt.Sprintf(`<Relationship Id="rId%d" Type="%s/worksheet" Target="%s"/>`, index, officeNS, part)
-		body := `<worksheet xmlns="` + mainNS + `"><cols><col min="1" max="1" width="2" customWidth="1"/><col min="2" max="2" width="24" customWidth="1"/><col min="3" max="10" width="16" customWidth="1"/><col min="12" max="13" width="21" customWidth="1"/></cols><sheetData>` + sheet.data.String() + `</sheetData></worksheet>`
+		columns := sheet.columns
+		if columns == "" {
+			columns = `<col min="1" max="1" width="2" customWidth="1"/><col min="2" max="2" width="24" customWidth="1"/><col min="3" max="10" width="16" customWidth="1"/><col min="12" max="13" width="21" customWidth="1"/>`
+		}
+		body := `<worksheet xmlns="` + mainNS + `"><cols>` + columns + `</cols><sheetData>` + sheet.data.String() + `</sheetData>`
+		if sheet.autoFilter != "" {
+			body += `<autoFilter ref="` + sheet.autoFilter + `"/>`
+		}
+		body += `</worksheet>`
 		if err := write("xl/"+part, body); err != nil {
 			return err
 		}

@@ -20,6 +20,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -67,7 +68,7 @@ type driveConnection struct {
 func registerBillingDrive(mux *http.ServeMux, proxy *proxyService) {
 	d := &billingDrive{
 		pending:    make(map[string]driveConsent),
-		client:     &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+		client:     &http.Client{Timeout: 2 * time.Minute, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 		clientPath: appDataPath(billingDriveCredentials),
 		tokenPath:  appDataPath(billingDriveToken),
 	}
@@ -78,6 +79,7 @@ func registerBillingDrive(mux *http.ServeMux, proxy *proxyService) {
 	mux.HandleFunc("POST /api/billing/drive/connect", func(w http.ResponseWriter, r *http.Request) { d.connect(w, r, proxy) })
 	mux.HandleFunc("GET "+billingDriveCallback, d.callback)
 	mux.HandleFunc("POST /api/billing/drive/upload", d.upload)
+	mux.HandleFunc("POST /api/billing/drive/upload-full", d.upload)
 }
 
 func parseDriveClient(data []byte) (driveClient, error) {
@@ -105,17 +107,19 @@ func (d *billingDrive) status(w http.ResponseWriter, r *http.Request) {
 }
 
 func canConfigureDrive(r *http.Request, proxy *proxyService) bool {
-	host, _, _ := net.SplitHostPort(r.RemoteAddr)
-	ip := net.ParseIP(host)
-	local := ip != nil && ip.IsLoopback() && proxyLAN(r) && localProxyHost(r.Host)
-	return proxyOrigin(r) && (local || (strings.HasPrefix(r.Header.Get("Origin"), "https://") && proxy.valid(r)))
+	if !proxyOrigin(r) {
+		return false
+	}
+	if (proxyLAN(r) && localProxyHost(r.Host)) || forwardedLAN(r) {
+		return true
+	}
+	return strings.HasPrefix(r.Header.Get("Origin"), "https://") && proxy.valid(r)
 }
 
 func (d *billingDrive) uploadCredentials(w http.ResponseWriter, r *http.Request, proxy *proxyService) {
 	w.Header().Set("Cache-Control", "no-store")
-	origin := r.Header.Get("Origin")
 	if !canConfigureDrive(r, proxy) {
-		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Use localhost on this PC, or sign in to the HTTPS dashboard before uploading credentials."})
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Open this dashboard directly on the LAN, or sign in over HTTPS to upload credentials."})
 		return
 	}
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
@@ -123,13 +127,8 @@ func (d *billingDrive) uploadCredentials(w http.ResponseWriter, r *http.Request,
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Could not read the OAuth JSON file."})
 		return
 	}
-	config, err := parseDriveClient(data)
-	if err != nil {
+	if _, err := parseDriveClient(data); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
-		return
-	}
-	if config.redirectFor(origin, r.Host) == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "The OAuth JSON does not include the callback for this dashboard URL."})
 		return
 	}
 	d.mu.Lock()
@@ -173,7 +172,7 @@ func (c driveClient) redirectFor(origin, host string) string {
 func (d *billingDrive) connect(w http.ResponseWriter, r *http.Request, proxy *proxyService) {
 	w.Header().Set("Cache-Control", "no-store")
 	if !canConfigureDrive(r, proxy) {
-		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Use localhost on this PC, or sign in to the HTTPS dashboard before connecting Google Drive."})
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Open this dashboard directly on the LAN, or sign in over HTTPS to connect Google Drive."})
 		return
 	}
 	config, err := d.credentials()
@@ -307,12 +306,22 @@ func (d *billingDrive) upload(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": err.Error()})
 		return
 	}
-	workbook, filename, err := buildBillingExcel(r.URL.Query())
+	full := r.URL.Path == "/api/billing/drive/upload-full"
+	timeout := 24 * time.Second
+	var workbook []byte
+	var filename string
+	if full {
+		timeout = 2 * time.Minute
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(timeout))
+		workbook, filename, err = buildBillingArchive()
+	} else {
+		workbook, filename, err = buildBillingExcel(r.URL.Query())
+	}
 	if err != nil {
 		writeBillingError(w, err)
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 24*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), timeout)
 	defer cancel()
 	token, folder, err := d.uploadDestination(ctx, config)
 	if err != nil {
@@ -365,6 +374,9 @@ func (d *billingDrive) createDriveFolder(ctx context.Context, token string) (str
 }
 
 func (d *billingDrive) uploadWorkbook(ctx context.Context, token, folder, name string, data []byte) (string, error) {
+	if len(data) > 5_000_000 {
+		return d.uploadLargeWorkbook(ctx, token, folder, name, data)
+	}
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
 	metadata, err := writer.CreatePart(textproto.MIMEHeader{"Content-Type": {"application/json; charset=UTF-8"}})
@@ -385,6 +397,50 @@ func (d *billingDrive) uploadWorkbook(ctx context.Context, token, folder, name s
 		return "", err
 	}
 	return d.createDriveFile(ctx, token, "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id", "multipart/related; boundary="+writer.Boundary(), &body)
+}
+
+func (d *billingDrive) uploadLargeWorkbook(ctx context.Context, token, folder, name string, data []byte) (string, error) {
+	metadata, err := json.Marshal(map[string]any{"name": name, "parents": []string{folder}})
+	if err != nil {
+		return "", err
+	}
+	initURL := "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id"
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, initURL, bytes.NewReader(metadata))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json; charset=UTF-8")
+	req.Header.Set("X-Upload-Content-Type", billingExcelType)
+	req.Header.Set("X-Upload-Content-Length", strconv.Itoa(len(data)))
+	response, err := d.client.Do(req)
+	if err != nil {
+		return "", errors.New("could not start Google Drive upload")
+	}
+	response.Body.Close()
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		return "", fmt.Errorf("Google returned HTTP %d starting the upload", response.StatusCode)
+	}
+	location, err := url.Parse(response.Header.Get("Location"))
+	if err != nil || location.Scheme != "https" || location.Host != "www.googleapis.com" || location.User != nil || location.Path != "/upload/drive/v3/files" {
+		return "", errors.New("Google returned an invalid upload URL")
+	}
+	req, err = http.NewRequestWithContext(ctx, http.MethodPut, location.String(), bytes.NewReader(data))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", billingExcelType)
+	var file struct {
+		ID string `json:"id"`
+	}
+	if err := d.do(req, &file); err != nil {
+		return "", err
+	}
+	if file.ID == "" {
+		return "", errors.New("Google did not return a file ID")
+	}
+	return file.ID, nil
 }
 
 func (d *billingDrive) createDriveFile(ctx context.Context, token, endpoint, contentType string, body io.Reader) (string, error) {
