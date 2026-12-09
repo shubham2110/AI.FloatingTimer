@@ -281,7 +281,7 @@ func (d *billingDrive) exchange(ctx context.Context, config driveClient, form ur
 }
 
 func (d *billingDrive) do(req *http.Request, target any) error {
-	resp, err := d.client.Do(req)
+	resp, err := trafficHTTPClient(d.client, "Outbound HTTP").Do(req)
 	if err != nil {
 		return errors.New("could not reach Google")
 	}
@@ -413,7 +413,7 @@ func (d *billingDrive) uploadLargeWorkbook(ctx context.Context, token, folder, n
 	req.Header.Set("Content-Type", "application/json; charset=UTF-8")
 	req.Header.Set("X-Upload-Content-Type", billingExcelType)
 	req.Header.Set("X-Upload-Content-Length", strconv.Itoa(len(data)))
-	response, err := d.client.Do(req)
+	response, err := trafficHTTPClient(d.client, "Outbound HTTP").Do(req)
 	if err != nil {
 		return "", errors.New("could not start Google Drive upload")
 	}

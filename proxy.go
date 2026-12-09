@@ -453,7 +453,7 @@ func (p *proxyService) relay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	upstream.Header.Set("Content-Type", "application/json")
-	resp, err := p.client.Do(upstream)
+	resp, err := trafficHTTPClient(p.client, "Proxy → PC").Do(upstream)
 	if err != nil {
 		http.Error(w, "timer unreachable", 502)
 		return

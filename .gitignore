@@ -34,5 +34,20 @@ OverlayTimer.download
 Thumbs.db
 Desktop.ini
 
-/billing/
-/pricing.json
+billing/
+pricing.json
+
+# Per-PC business, chat, and authentication files
+business/
+business-ledger.json
+business-ledger.json.migrated
+dashboard_chat.jsonl
+chat-attachments/
+proxy-auth.json
+proxy-auth.json.sessions.json
+google-drive-client.json
+google-drive-token.bin
+/themes/
+
+/test1/
+/test2/

@@ -196,7 +196,7 @@ func cleanOfflineHandler(w http.ResponseWriter, r *http.Request) {
 				req, err := http.NewRequestWithContext(ctx, http.MethodGet, timerEndpoint(pc.Address, "status"), nil)
 				var online bool
 				if err == nil {
-					resp, err := timerHTTP.Do(req)
+					resp, err := trafficHTTPClient(timerHTTP, "Outbound HTTP").Do(req)
 					if err == nil {
 						online = resp.StatusCode == http.StatusOK
 						resp.Body.Close()

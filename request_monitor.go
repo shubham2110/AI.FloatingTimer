@@ -26,8 +26,14 @@ func requestLogMiddleware(next http.Handler) http.Handler {
 		w.Header().Set(httpcheck.RequestIDHeader, requestID)
 
 		recorder := &requestStatusWriter{ResponseWriter: w}
+		bucket := serverHTTPStats.bucket(incomingTrafficScope(r.URL.Path), trafficRemoteHost(r.RemoteAddr))
+		bucket.requests.Add(1)
+		if r.Body != nil {
+			r.Body = &trafficBody{ReadCloser: r.Body, add: func(n int) { bucket.received.Add(uint64(n)) }}
+		}
 		started := time.Now()
 		defer func() {
+			bucket.sent.Add(recorder.bytes)
 			route := r.Pattern
 			if route == "" {
 				route = "<unmatched>"
@@ -63,6 +69,7 @@ func requestDeviceID(r *http.Request) string {
 type requestStatusWriter struct {
 	http.ResponseWriter
 	status int
+	bytes  uint64
 }
 
 func (w *requestStatusWriter) WriteHeader(status int) {
@@ -77,7 +84,9 @@ func (w *requestStatusWriter) Write(body []byte) (int, error) {
 	if w.status == 0 {
 		w.WriteHeader(http.StatusOK)
 	}
-	return w.ResponseWriter.Write(body)
+	n, err := w.ResponseWriter.Write(body)
+	w.bytes += uint64(n)
+	return n, err
 }
 
 func (w *requestStatusWriter) statusCode() int {
@@ -104,10 +113,15 @@ func (w *requestStatusWriter) ReadFrom(reader io.Reader) (int64, error) {
 	if w.status == 0 {
 		w.WriteHeader(http.StatusOK)
 	}
+	var n int64
+	var err error
 	if readerFrom, ok := w.ResponseWriter.(io.ReaderFrom); ok {
-		return readerFrom.ReadFrom(reader)
+		n, err = readerFrom.ReadFrom(reader)
+	} else {
+		n, err = io.Copy(w.ResponseWriter, reader)
 	}
-	return io.Copy(w.ResponseWriter, reader)
+	w.bytes += uint64(n)
+	return n, err
 }
 
 func (w *requestStatusWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
@@ -135,5 +149,5 @@ func healthHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func monitoredHTTPDo(request *http.Request, feature, deviceID string) (*http.Response, error) {
-	return httpcheck.Do(timerHTTP, request, feature, deviceID, log.Default())
+	return httpcheck.Do(trafficHTTPClient(timerHTTP, "Outbound HTTP"), request, feature, deviceID, log.Default())
 }

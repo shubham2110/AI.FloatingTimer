@@ -65,6 +65,7 @@ func startManagementService(listener net.Listener) {
 	mux.HandleFunc("/api/proxy/local-probe", proxy.networkProbe)
 	mux.HandleFunc("/api/proxy/relay/", proxy.relay)
 	mux.HandleFunc("/api/health", healthHandler)
+	mux.HandleFunc("GET /api/traffic", serverHTTPStats.report)
 	mux.HandleFunc("/", servePage)
 	mux.HandleFunc("/api/pcs", pcsHandler)
 	mux.HandleFunc("/api/pcs/", pcHandler)
@@ -74,9 +75,11 @@ func startManagementService(listener net.Listener) {
 	mux.HandleFunc("/api/themes", themesHandler)
 	registerBillingHandlers(mux)
 	registerBillingDrive(mux, proxy)
+	registerBusiness(mux)
 	registerFleetShutdown(mux, proxy)
 	chat := &dashboardChat{path: appDataPath("dashboard_chat.jsonl")}
 	mux.HandleFunc("/api/chat", chat.serveHTTP)
+	mux.HandleFunc("/api/chat/files/", chat.serveHTTP)
 	server := &http.Server{
 		Addr: fmt.Sprintf(":%d", appConfig.UIDiscoveryPort), Handler: requestLogMiddleware(proxy.protect(cors(headers(mux)))),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second,
@@ -355,7 +358,7 @@ func handleRecord(w http.ResponseWriter, r *http.Request, id string) {
 	}
 }
 
-const dashboardVersion = "2.0.4"
+const dashboardVersion = "3.0.0"
 
 //go:embed ui.html
 var pageHTML string

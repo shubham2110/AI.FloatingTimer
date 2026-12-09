@@ -628,7 +628,15 @@
       #dashboard[data-theme="tryout-colorful"] .snack-bar{border-color:#d8e3e1;background:linear-gradient(110deg,#f8fbfa,#f0f4f6);border-radius:12px}
       #dashboard[data-theme="tryout-colorful"] .todays-bills{border-radius:14px;box-shadow:0 6px 20px #27434c10}
 
-      #chat-launcher,#dashboard-chat{position:fixed;right:16px;bottom:16px;z-index:25}
+      #dashboard-tools,#dashboard-chat{position:fixed;right:16px;bottom:16px;z-index:25}
+      #dashboard-tools{display:flex;gap:6px}
+      #chat-unread{background:#bd2027;color:white;border-radius:20px;padding:2px 6px;font-size:.75rem}
+      #chat-attachment{display:block;max-width:calc(100% - 20px);margin:0 10px 10px}
+      #traffic-dialog{width:min(700px,calc(100% - 24px));max-height:85dvh;overflow:auto;border:1px solid #b7c7ca;border-radius:12px}
+      #traffic-dialog::backdrop{background:#10232a66}
+      .traffic-table{overflow:auto}
+      .traffic-table table{width:100%}
+      .traffic-table td,.traffic-table th{padding:6px;text-align:left;overflow-wrap:anywhere}
       #chat-launcher{box-shadow:0 2px 10px #11182730}
       #dashboard-chat{width:min(360px,calc(100vw - 32px));background:var(--card,#fff);color:var(--text,#111827);border:1px solid var(--line,#ccd4dc);border-radius:12px;box-shadow:0 8px 32px #11182735;overflow:hidden}
       #dashboard-chat[hidden],#chat-launcher[hidden]{display:none}
@@ -642,6 +650,131 @@
       #chat-text{flex:1;min-width:0}
       #chat-status{margin:0 10px;font-size:.85em}
       #chat-status:empty{display:none}
+
+      .business-heading{gap:12px;margin-bottom:16px}
+      .business-panel,.business-record-nav,.business-pagination{margin-top:16px}
+      .business-record-nav{margin-bottom:12px}
+      .business-record-nav [aria-pressed="true"]{background:#164b50;color:#fff}
+      .business-bulk{margin:10px 0;padding:10px;background:#f2f7f7;border-radius:8px}
+      #businessEditor{width:min(760px,calc(100vw - 28px));padding:22px}
+      .business-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0}
+      .business-form label{display:grid;gap:6px}
+      .business-form label[hidden]{display:none}
+      .business-form input,.business-form select{width:100%;min-width:0}
+      .business-form-wide{grid-column:1/-1}
+      @media(max-width:680px){.business-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
+      @media(max-width:430px){.business-form{grid-template-columns:1fr}}
+
+      .mobile-menu-button{display:none}
+      @media(max-width:720px){
+        header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px 10px;padding:10px 12px 12px}
+        header .brand{display:contents}
+        header .brand h1{grid-row:1;grid-column:1;align-self:center;min-width:0;font-size:clamp(16px,4.4vw,21px);line-height:1.2}
+        header .mobile-menu-button{display:inline-flex;align-items:center;justify-content:center;grid-row:1;grid-column:2;gap:7px;min-height:44px;padding:6px 12px;white-space:nowrap}
+        :root[data-theme="tryout-colorful"] header .mobile-menu-button{background:#ffffff17;color:#fff;border-color:#ffffff55}
+        header .metrics{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;width:100%;align-items:stretch}
+        header .metrics .metric{min-width:0;padding:4px 2px;text-align:center;line-height:1.2}
+        header .metrics button{min-height:42px}
+        header .metric span{font-size:10px;overflow-wrap:anywhere}
+        header .metric b{font-size:13px;overflow-wrap:anywhere}
+        header .header-actions{display:none;grid-row:3;grid-column:1/-1;min-width:0;gap:6px}
+        header .header-actions[data-mobile-open]{display:grid;grid-template-columns:minmax(0,1fr);padding-top:8px;border-top:1px solid currentColor}
+        header .header-actions button{min-height:43px;min-width:0;white-space:normal;padding:7px 10px;font-size:14px;text-align:left}
+        header .header-actions>button,header .nav-group>button{width:100%}
+        header .nav-split button:first-child{flex:1}
+        header .nav-split .nav-caret{flex:0 0 46px;text-align:center}
+        header .nav-group>.nav-menu{position:static;width:100%;min-width:0;max-width:100%;max-height:none;margin-top:4px}
+        header .nav-group:not([data-open])>.nav-menu{display:none}
+        header .nav-menu>button{color:var(--text)}
+        header .nav-setting{white-space:normal;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+        header .nav-setting select{min-width:0;width:100%}
+        .wrap{width:100%;min-width:0;padding:12px 12px calc(76px + env(safe-area-inset-bottom,0px))}
+        .wrap>section,.wrap>section>section,.panel,.layout>*,.top>*{min-width:0;max-width:100%}
+        .panel{padding:12px}
+        .msg:empty{display:none}
+        .top,.admin-billing-heading{flex-wrap:wrap;gap:8px}
+        .top>.row,.top>div,.admin-billing-heading>div{max-width:100%}
+        .top label,.report-filters label,.analytics-range label{min-width:0}
+        .detail-grid,.layout{grid-template-columns:minmax(0,1fr)}
+        #detail aside #pcs{display:grid;grid-auto-columns:minmax(140px,44%);grid-auto-flow:column;gap:6px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x proximity}
+        #detail aside #pcs>*{min-width:0;scroll-snap-align:start;overflow-wrap:anywhere}
+        .dashboard-filters{grid-template-columns:minmax(0,1fr) minmax(100px,40%);gap:7px;margin-top:0}
+        .dashboard-filters input,.dashboard-filters select{min-height:44px;font-size:16px}
+        #dashboardGrid,#dashboardGrid.theme-mobile{grid-template-columns:minmax(0,1fr);gap:10px}
+        #dashboard .dashboard-card,#dashboard[data-theme] .dashboard-card{padding:12px;min-width:0;max-width:100%;overflow-wrap:anywhere}
+        .dashboard-card>*{min-width:0;max-width:100%}
+        .dashboard-head{gap:8px}
+        .dashboard-head>div{flex:1 1 0;min-width:0}
+        .dashboard-head>button{flex:0 0 auto;min-height:40px;padding:6px 9px;font-size:13px}
+        .dashboard-head select{display:block;width:100%;max-width:100%;min-width:0;min-height:40px;font-size:14px}
+        .dashboard-head .hint{font-size:12px}
+        .card-timer-row{gap:8px;flex-wrap:wrap}
+        .dashboard-time{min-width:0;font-size:clamp(24px,7vw,32px)}
+        .card-category{max-width:100%;min-height:40px;font-size:14px;padding:5px}
+        .session-customer-fields{gap:7px;grid-template-columns:minmax(0,1fr) minmax(47px,20%)}
+        .session-customer-fields input,.session-customer-fields select,.card-time-input input,.card-manual-amount input{width:100%;min-width:0;min-height:42px;font-size:16px}
+        .card-time-input select{min-height:36px;font-size:14px}
+        .card-financials,.card-financials .card-billing-fields{gap:6px}
+        .card-bill-total output{font-size:13px;min-height:40px}
+        .session-actions{gap:6px}
+        .session-actions button{min-height:46px;padding:5px 4px;font-size:13px}
+        .quick-add{gap:5px;flex-wrap:wrap}
+        .quick-add button{min-height:36px;padding:4px 7px;font-size:12px}
+        .mobile-timer-buttons{gap:6px}
+        .mobile-timer-buttons button{min-height:41px;font-size:13px}
+        .snack-bar{grid-template-columns:minmax(80px,32%) minmax(0,1fr);gap:7px}
+        .snack-bar strong{grid-column:1/-1}
+        .snack-bar button{grid-column:1/-1}
+        .snack-bar input,.snack-bar select,.snack-bar button{min-height:43px;font-size:16px}
+        .bills-heading{grid-template-columns:minmax(0,1fr);gap:5px}
+        .bills-heading input{width:100%;min-height:42px;font-size:16px}
+        .report-filters,.bill-fields{grid-template-columns:minmax(0,1fr)}
+        .report-filters input,.report-filters select,.analytics-range input{min-width:0;width:100%;font-size:16px}
+        .analytics-chart svg{min-width:0}
+        .analytics-range{gap:7px;flex-wrap:wrap}
+        .analytics-range>label{flex:1 1 135px}
+        .analytics-periods,.business-bulk,.business-record-nav,.business-pagination{flex-wrap:wrap}
+        .analytics-periods button,.business-record-nav button,.business-pagination button,#reconcilePage button{min-height:40px}
+        .business-bulk>label{min-width:0;max-width:100%}
+        .business-bulk input,.business-bulk select{max-width:100%;font-size:16px}
+        #businessPage .business-heading>.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+        #businessPage .business-heading button{min-height:43px;white-space:normal;padding:5px}
+        #reconcilePage details{padding:7px 0;overflow-wrap:anywhere}
+        #reconcilePage details summary{min-height:36px;padding:5px 0}
+        dialog,#businessEditor{width:min(520px,calc(100vw - 20px));min-width:0;max-width:calc(100vw - 20px);max-height:calc(100dvh - 20px);padding:14px;overflow:auto}
+        dialog input:not([type="checkbox"]),dialog select,dialog textarea{min-width:0;max-width:100%;font-size:16px}
+        dialog button{min-height:42px}
+        #settingsPage fieldset,#systemConfigForm fieldset{grid-template-columns:minmax(0,1fr);min-width:0}
+        #settingsPage input,#settingsPage select,#systemConfigForm input,#systemConfigForm select{min-width:0;max-width:100%}
+        #dashboard-tools,#dashboard-chat{right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+        #chat-launcher{min-height:44px}
+        #dashboard-chat{width:min(380px,calc(100vw - 24px))}
+        #chat-text,#chat-name{font-size:16px}
+        table[data-mobile-records]{display:block;width:100%;min-width:0}
+        table[data-mobile-records] thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+        table[data-mobile-records] thead:has(input[type="checkbox"]){position:static;width:auto;height:auto;clip-path:none;display:block}
+        table[data-mobile-records] thead:has(input[type="checkbox"]) tr{display:block}
+        table[data-mobile-records] thead:has(input[type="checkbox"]) th:not(:has(input)){display:none}
+        table[data-mobile-records] thead th:has(input){display:flex;align-items:center;gap:7px;border:0;background:transparent}
+        table[data-mobile-records] thead th:has(input)::after{content:"Select all on this page"}
+        table[data-mobile-records] input[type="checkbox"]{width:19px;height:19px}
+        table[data-mobile-records] tbody{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+        table[data-mobile-records] tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px;padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--panel);min-width:0}
+        table[data-mobile-records] tbody td{display:block;min-width:0;padding:5px 2px;border:0;white-space:normal;overflow-wrap:anywhere;text-align:left}
+        table[data-mobile-records] td[data-mobile-label]:not([data-mobile-label=""])::before{content:attr(data-mobile-label);display:block;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:2px}
+        table[data-mobile-records] td[data-mobile-wide],table[data-mobile-records] td[colspan]{grid-column:1/-1}
+        table[data-mobile-records] td input:not([type="checkbox"]), table[data-mobile-records] td select{max-width:100%;min-width:0;font-size:16px}
+        table[data-mobile-records] td .row{min-width:0;max-width:100%;gap:5px}
+        table[data-mobile-records] td button{min-height:38px;white-space:normal}
+        table[data-mobile-records] .bill-actions{justify-content:flex-start;flex-wrap:wrap}
+      }
+      @media(min-width:640px) and (max-width:720px){
+        #dashboardGrid,#dashboardGrid.theme-mobile{grid-template-columns:repeat(2,minmax(0,1fr))}
+        .report-filters,.bill-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+      }
+      @media(max-width:359px){
+        header .metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+      }
     </style>
   </head>
   <body>
@@ -658,8 +791,9 @@
               id="metricRevenue">--</b></div>
         </div>
       </div>
-      <nav class="header-actions" aria-label="Main navigation">
-        <button type="button" onclick="showDashboard()">Dashboard</button><button id="reconcileNav" type="button" onclick="showPage('reconcilePage');refreshReconcile()">Force Sync</button>
+      <button type="button" class="mobile-menu-button" id="mobileMenuButton" aria-controls="mainNavigation" aria-expanded="false" onclick="toggleMobileMenu(this)"><span aria-hidden="true">☰</span> Menu</button>
+      <nav class="header-actions" id="mainNavigation" aria-label="Main navigation">
+        <button type="button" onclick="showDashboard()">Dashboard</button><button id="reconcileNav" type="button" onclick="showPage('reconcilePage');refreshReconcile();refreshBusinessSync()">Force Sync</button>
         <div class="nav-group">
           <div class="nav-split">
             <button type="button" id="refreshButton" onclick="refreshNow()">Refresh</button>
@@ -709,6 +843,7 @@
             <button type="button" onclick="openPricing()">Set Pricing</button>
           </div>
         </div>
+        <button type="button" onclick="showBusiness()">Business</button>
       </nav>
     </header>
     <div class="wrap">
@@ -718,11 +853,11 @@
           style="margin-bottom:16px" hidden></div>
         <div class="dashboard-filters" role="search">
           <input id="dashboardSearch" type="search"
-            placeholder="Search PC, customer, or address"
+            placeholder="Search PC or customer"
             oninput="applyDashboardFilters()">
           <select id="dashboardGroupFilter" aria-label="Filter by pricing group"
             onchange="applyDashboardFilters()">
-            <option value>All pricing groups</option>
+            <option value>All groups</option>
           </select>
         </div>
         <small id="customerSuggestionsStatus" role="status"></small>
@@ -883,6 +1018,113 @@
           </details>
         </section>
       </section>
+      <section id="businessPage" hidden>
+        <div class="top business-heading">
+          <h1>Business</h1>
+          <div class="row">
+            <button type="button" class="primary" onclick="editBusinessEntry('expense')">Add expense</button>
+            <button type="button" onclick="editBusinessEntry('transfer')">Add transfer</button>
+            <button type="button" onclick="editBusinessEntry('asset')">Add asset</button>
+            <button type="button" id="businessExport" onclick="startBusinessExport()">Export Excel</button>
+            <input id="businessExportTemplate" type="file" accept=".xlsx" aria-label="Choose original Excel template" onchange="exportBusinessWithTemplate(this)" hidden>
+          </div>
+        </div>
+        <section class="panel">
+          <div class="top">
+            <h2>Money recovery and profit</h2>
+            <button type="button" onclick="refreshBusiness()">Refresh</button>
+          </div>
+          <div id="businessMetrics" class="metrics"></div>
+          <p id="businessReview" class="msg"></p>
+          <p id="businessStatus" class="msg" role="status"></p>
+        </section>
+        <section class="panel business-panel">
+          <div class="top"><h2>Partner funding</h2><div class="row"><strong id="businessSharedTotal"></strong><strong id="businessFundingTotal"></strong></div></div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Partner</th><th>Shared expenses</th><th>Private expenses</th><th>Transfers sent</th><th>Transfers received</th><th>Net shared funding</th><th>Total net funding</th></tr></thead>
+            <tbody id="businessPartners"></tbody>
+          </table></div>
+          <p class="hint" id="businessSettlement"></p>
+        </section>
+        <section class="panel business-panel" id="businessImportPanel">
+          <h2>Initialize from Excel</h2>
+          <p class="hint">Preview expenses, partner transfers and assets. Income Record and projected snack sales are skipped.</p>
+          <div class="row">
+            <input id="businessWorkbook" type="file" accept=".xlsx" aria-label="Choose an Excel workbook" onchange="clearBusinessImport()">
+            <button type="button" onclick="previewBusinessImport(this)">Preview import</button>
+            <button type="button" id="businessCommit" class="primary" onclick="commitBusinessImport(this)" hidden>Import these records</button>
+          </div>
+          <p id="businessImportStatus" class="msg" role="status"></p>
+          <div id="businessImportPreview"></div>
+        </section>
+        <div class="row business-record-nav" role="group" aria-label="Business record sections">
+          <button type="button" data-business-tab="expense" aria-pressed="true" onclick="selectBusinessSection('expense')">Expenses</button>
+          <button type="button" data-business-tab="transfer" aria-pressed="false" onclick="selectBusinessSection('transfer')">Partner transfers</button>
+          <button type="button" data-business-tab="asset" aria-pressed="false" onclick="selectBusinessSection('asset')">Asset register</button>
+        </div>
+        <section class="panel" aria-label="Business records">
+          <div class="top">
+            <div class="row">
+              <label>Search <input id="businessSearch" type="search" oninput="scheduleBusinessSearch()"></label>
+              <label id="businessScopeField">Expense type <select id="businessScope" onchange="businessFiltersChanged()"><option value="">All expenses</option><option value="shared">Shared expenses</option><option value="private">Private expenses</option></select></label>
+              <label id="businessClassFilterField">Classification <select id="businessClassFilter" onchange="businessFiltersChanged()"><option value="">All classifications</option><option value="investment">Setup &amp; investment</option><option value="operating">Recurring operations</option><option value="review">Needs review</option></select></label>
+            </div>
+            <label>Rows per page <select id="businessLimit" onchange="businessPageSizeChanged()"><option>10</option><option selected>20</option><option>50</option><option>100</option><option>200</option><option>400</option><option value="custom">Custom</option></select></label>
+            <label id="businessCustomLimitField" hidden>Custom rows <input id="businessCustomLimit" type="number" min="1" max="10000" value="20" onchange="businessPageSizeChanged()"></label>
+          </div>
+          <p id="businessRecordsStatus" role="status" class="msg"></p>
+          <section id="businessExpenseSection">
+            <div class="row business-bulk">
+              <button id="businessSelectAll" type="button" onclick="selectAllBusinessExpenses()">Select all matching</button>
+              <button id="businessClearSelection" type="button" onclick="clearBusinessSelection()">Clear selection</button>
+              <span id="businessSelectionCount" class="hint"></span>
+              <label>Category <input id="businessBulkCategory" maxlength="100" placeholder="Keep current"></label>
+              <label>Classification <select id="businessBulkClass"><option value="">Keep current</option><option value="investment">Setup &amp; investment</option><option value="operating">Recurring operations</option><option value="review">Needs review</option></select></label>
+              <button type="button" id="businessApplyClass" onclick="classifyBusinessSelection(this)">Apply to selected</button>
+            </div>
+            <div class="table-wrap"><table>
+              <thead><tr><th><input id="businessSelectPage" type="checkbox" aria-label="Select expenses on this page" onchange="selectBusinessPage(this.checked)"></th><th>Date</th><th>Expense type</th><th>Description</th><th>Category</th><th>Classification</th><th>Paid by</th><th>Amount</th><th></th></tr></thead>
+              <tbody id="businessRows"></tbody>
+            </table></div>
+          </section>
+          <section id="businessTransferSection" hidden>
+            <h2>Partner transfers</h2>
+            <div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>From</th><th>To</th><th>Amount</th><th></th></tr></thead><tbody id="businessTransferRows"></tbody></table></div>
+          </section>
+          <section id="businessAssetSection" hidden>
+            <h2>Asset register</h2>
+            <div class="table-wrap"><table><thead><tr><th>Asset ID</th><th>Asset</th><th>Location</th><th>Owner</th><th>Value</th><th></th></tr></thead><tbody id="businessAssetRows"></tbody></table></div>
+          </section>
+          <div class="row business-pagination">
+            <button type="button" id="businessPrev" onclick="loadBusinessRecords(businessPageNumber-1)">Previous</button>
+            <span id="businessPageLabel" class="hint"></span>
+            <button type="button" id="businessNext" onclick="loadBusinessRecords(businessPageNumber+1)">Next</button>
+          </div>
+        </section>
+        <div class="row business-record-nav">
+          <button type="button" id="businessReset" class="danger" onclick="resetBusinessLedger(this)" hidden>Clear business data</button>
+        </div>
+        <dialog id="businessEditor">
+          <form onsubmit="saveBusinessEntry(event)">
+            <h2 id="businessEditorTitle">Business entry</h2>
+            <div class="business-form">
+              <label class="business-form-wide">Description <input id="businessDetail" maxlength="500" required></label>
+              <label>Date <input id="businessEntryDate" type="date"></label>
+              <label>Amount (INR) <input id="businessAmount" type="number" step=".01" required></label>
+              <label id="businessPayerLabel">Paid by <input id="businessPayer" list="businessPayers"></label>
+              <datalist id="businessPayers"></datalist>
+              <label data-business-field="transfer">To <input id="businessTo" list="businessPayers"></label>
+              <label data-business-field="expense">Category <input id="businessCategory" placeholder="Rent, equipment, food…"></label>
+              <label data-business-field="expense">Classification <select id="businessClass"><option value="operating">Recurring operations</option><option value="investment">Setup &amp; investment</option><option value="review">Needs review</option></select></label>
+              <label data-business-field="expense">Expense type <select id="businessShared"><option value="shared">Shared expense</option><option value="private">Private expense</option></select></label>
+              <label data-business-field="asset">Asset ID <input id="businessAssetID"></label>
+              <label data-business-field="asset">Location <input id="businessLocation"></label>
+            </div>
+            <p id="businessEditorStatus" class="msg" role="status"></p>
+            <div class="row"><button type="button" onclick="$('businessEditor').close()">Cancel</button><button id="businessSave" class="primary">Save</button></div>
+          </form>
+        </dialog>
+      </section>
       <section id="adminBilling" hidden>
         <div class="admin-billing-heading">
           <div><h1>Admin Billing</h1><p>Billing entries, editable session history, and PC synchronization.</p></div>
@@ -987,6 +1229,7 @@
       </section>
       <section class="panel" id="reconcilePage" hidden>
         <h2>Force Sync</h2>
+        <h3>Billing sync</h3>
         <div class="row">
           <button onclick="startReconcile(false,false,1)">Check today</button>
           <button onclick="startReconcile(false,false,2)">Check last 2 days</button>
@@ -995,6 +1238,15 @@
           <button onclick="startReconcile(true)">Check full history</button>
         </div>
         <div class="row"><p id="reconcileMessage" role="status"></p><button id="applyReconcile" class="primary" hidden onclick="repairReconcile()">Apply repairs to reachable PCs</button></div><div id="reconcileResults"></div><div id="reconcileConflicts"></div>
+        <section class="business-panel">
+          <h3>Business sync</h3>
+          <div class="row">
+            <button type="button" id="checkBusinessSync" onclick="startBusinessSync(false)">Check business records</button>
+            <button type="button" id="repairBusinessSync" class="primary" onclick="startBusinessSync(true)">Sync business records</button>
+          </div>
+          <p id="businessSyncMessage" role="status"></p>
+          <div id="businessSyncResults"></div>
+        </section>
       </section>
       <section id="detail" hidden>
         <button onclick="showDashboard()">← Dashboard</button>
@@ -1222,13 +1474,24 @@
       function toggleNavMenu(button) {
         const group=button.closest(".nav-group");
         const wasOpen=group.hasAttribute("data-open");
-        closeNavMenus();
+        closeNavMenus(false);
         if (!wasOpen) {
           group.setAttribute("data-open","");
           button.setAttribute("aria-expanded","true");
         }
       }
-      function closeNavMenus() {
+      function toggleMobileMenu(button) {
+        const nav=$("mainNavigation");
+        const open=!nav.hasAttribute("data-mobile-open");
+        if(open)nav.setAttribute("data-mobile-open","");
+        else closeNavMenus();
+        button.setAttribute("aria-expanded",String(open));
+      }
+      function closeNavMenus(closeMobile=true) {
+        if(closeMobile) {
+          $("mainNavigation").removeAttribute("data-mobile-open");
+          $("mobileMenuButton").setAttribute("aria-expanded","false");
+        }
         for (const group of document.querySelectorAll(".nav-group[data-open]")) {
           group.removeAttribute("data-open");
           group.querySelector("[aria-expanded]").setAttribute("aria-expanded","false");
@@ -1936,7 +2199,7 @@
         } finally {button.disabled = false;}
       }
       function showPage(page) {
-        for (const id of ["dashboard", "detail", "billingReports", "adminBilling", "settingsPage", "reconcilePage"]) {
+        for (const id of ["dashboard", "detail", "billingReports", "adminBilling", "businessPage", "settingsPage", "reconcilePage"]) {
           $(id).hidden = id !== page;
         }
         closeNavMenus();
@@ -2698,26 +2961,29 @@
         const maximum = Math.max(0, ...values);
         const minimum = Math.min(0, ...values);
         const range = maximum - minimum || 1;
-        const width = 1000, height = 250, left = 76, right = 18, top = 24, bottom = 205;
+        const mobile = window.matchMedia("(max-width: 720px)").matches;
+        const width = mobile ? Math.max(250,target.clientWidth || 320) : 1000;
+        const height = 250, left = mobile ? 62 : 76, right = mobile ? 12 : 18, top = 24, bottom = 205;
         const plotHeight = bottom - top;
         const zeroY = maximum === minimum ? bottom : top + maximum / range * plotHeight;
         const step = (width - left - right) / points.length;
-        const barWidth = Math.max(2, Math.min(30, step * 0.66));
-        const labelStep = points.length > 120 ? 30 : points.length > 35 ? 7 : points.length > 18 ? 2 : 1;
+        const barWidth = Math.max(mobile ? .3 : 2, Math.min(30, step * 0.66));
+        const labelStep = mobile ? Math.max(1,Math.ceil(points.length / Math.max(2,Math.floor((width-left-right)/48))))
+          : points.length > 120 ? 30 : points.length > 35 ? 7 : points.length > 18 ? 2 : 1;
         const bars = points.map((point, index) => {
           const value = values[index];
           const barHeight = Math.abs(value) / range * plotHeight;
           const x = left + index * step + (step - barWidth) / 2;
           const y = value >= 0 ? zeroY - barHeight : zeroY;
           const label = labelForPoint(point);
-          const tick = index % labelStep === 0 || index === points.length - 1
+          const tick = index % labelStep === 0 || !mobile && index === points.length - 1
             ? `<text x="${(x + barWidth / 2).toFixed(1)}" y="229" text-anchor="middle">${esc(label)}</text>` : "";
           const color = value === 0 ? "#9ca3af" : value < 0 ? "#b42318" : "#1d4ed8";
           return `<g><title>${esc(label)}: ${esc(money(value))}</title><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barWidth.toFixed(1)}" height="${Math.max(1, barHeight).toFixed(1)}" rx="2" fill="${color}"></rect>${tick}</g>`;
         }).join("");
         const averageValue = Number(average) || 0;
         const averageY = maximum === minimum ? bottom : top + (maximum - averageValue) / range * plotHeight;
-        const emptyNote = hasCollections ? "" : `<text x="${(left + width - right) / 2}" y="${top + 20}" text-anchor="middle">No collections recorded in this period</text>`;
+        const emptyNote = hasCollections ? "" : `<text x="${(left + width - right) / 2}" y="${top + 20}" text-anchor="middle">${mobile?"No collections":"No collections recorded in this period"}</text>`;
         target.innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(`${chartLabel} collection bars with ${averageLabel} line`)}"><text class="chart-value" x="4" y="${top + 4}">${esc(money(maximum))}</text><text class="chart-value" x="4" y="${bottom}">${esc(money(minimum))}</text><line x1="${left}" y1="${zeroY}" x2="${width - right}" y2="${zeroY}" stroke="#d3d8e0"></line><line class="average-line" x1="${left}" y1="${averageY}" x2="${width - right}" y2="${averageY}"></line><text class="chart-value" x="${width - right - 4}" y="${averageY - 5}" text-anchor="end">${esc(averageLabel + " " + formatAverageDaily(averageValue))}</text>${emptyNote}${bars}</svg>`;
       }
 
@@ -2909,15 +3175,50 @@
         return start === end ? start : `${start} to ${end}`;
       }
 
+      let billingSyncDifferences=0,billingSyncUnavailable=false,businessSyncDifferences=0,businessSyncUnavailable=false,businessSyncCheckedAt="";
+      function paintSyncMenu() {
+        const menu=$("reconcileNav");
+        const differences=billingSyncDifferences+businessSyncDifferences;
+        const unavailable=billingSyncUnavailable||businessSyncUnavailable;
+        menu.textContent=differences?"Force Sync · "+differences+" differences":unavailable?"Force Sync · Check peers":"Force Sync";
+        if(menu.style)menu.style.color=differences?"#b42318":unavailable?"#945b12":"";
+      }
+      async function refreshBusinessSync() {
+        try {
+          const status=await request("/api/business/sync");
+          const peers=status.peers||[];
+          const count=p=>p.missing_here+p.missing_there+p.different;
+          businessSyncDifferences=peers.reduce((sum,p)=>sum+count(p),0);
+          businessSyncUnavailable=!!status.error||peers.some(p=>p.error);
+          paintSyncMenu();
+          $("checkBusinessSync").disabled=$("repairBusinessSync").disabled=!!status.running;
+          $("businessSyncMessage").textContent=status.running?"Checking business records…":status.error||(!status.checked_at?"No business check has completed.":
+            businessSyncDifferences?`${businessSyncDifferences} differences across peers · ${status.checked_at}`:
+            businessSyncUnavailable?"Some business peers are unavailable.":peers.length?"All checked business peers match.":"No business peers checked.");
+          $("businessSyncResults").innerHTML=peers.map(p=>`<details><summary>${esc(p.pc)} · ${p.error?"Unavailable":count(p)?"Differences":"Matched"}</summary>
+            <p>${p.error?esc(p.error):`Missing here: ${p.missing_here} · Missing on peer: ${p.missing_there} · Different: ${p.different}`}</p>
+            ${p.conflicts?.length?`<p>Versions conflict for ${p.conflicts.map(esc).join(", ")}. Edit the correct record on the PC where it is saved, then sync again.</p>`:""}</details>`).join("");
+          if(status.checked_at && status.checked_at!==businessSyncCheckedAt) {
+            if(businessSyncCheckedAt && !$("businessPage").hidden)void refreshBusiness();
+            businessSyncCheckedAt=status.checked_at;
+          }
+        } catch(error) { $("businessSyncMessage").textContent=error.message; }
+      }
+      async function startBusinessSync(repair) {
+        try {
+          await request("/api/business/sync"+(repair?"?repair=1":""),{method:"POST"});
+          await refreshBusinessSync();
+        } catch(error) { $("businessSyncMessage").textContent=error.message; }
+      }
       async function refreshReconcile(){
         try{
           const report=await request("/api/billing/reconcile/status");
           const checks=report.checks||[];
           const differences=checks.reduce((n,c)=>n+(c.missing?.length||0)+(c.different?.length||0),0);
           const unavailable=checks.some(c=>c.error);
-          const menu=$("reconcileNav");
-          menu.textContent=differences?"Force Sync · "+differences+" differences":unavailable?"Force Sync · Check peers":"Force Sync";
-          if(menu.style)menu.style.color=differences?"#b42318":unavailable?"#945b12":"";
+          billingSyncDifferences=differences;
+          billingSyncUnavailable=unavailable;
+          paintSyncMenu();
           $("applyReconcile").hidden=!differences||report.running;
           if(report.running){$("reconcileMessage").textContent="Checking billing files…";return;}
           if(!report.checked_at){$("reconcileMessage").textContent=report.error||"No comparison has completed yet.";return;}
@@ -3299,6 +3600,310 @@
         loadBillingReport();
         loadBillingAnalytics();
       }
+      let businessRows=[], businessEditing=null, businessImport=null, businessRequestID=0, businessRevision="", businessHasTemplate=false, businessEntryCount=0;
+      let businessKind="expense", businessPageNumber=1, businessPages=1, businessMatching=0, businessRecordsID=0, businessRecordsRevision="", businessSearchTimer;
+      let businessSelectedAll=false;
+      const businessSelected=new Set();
+      const businessMoney=paise=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format((paise||0)/100);
+      const businessLabels={expense:"Expense",transfer:"Transfer",asset:"Asset",review:"Needs review",operating:"Recurring operations",investment:"Setup & investment"};
+      function showBusiness() {
+        selected=null;
+        showPage("businessPage");
+        void refreshBusiness();
+      }
+      function refreshBusiness() {
+        return Promise.all([loadBusiness(),loadBusinessRecords(businessPageNumber)]);
+      }
+      async function loadBusiness() {
+        const id=++businessRequestID;
+        try {
+          const report=await request("/api/business");
+          if(id!==businessRequestID)return;
+          businessRevision=report.revision;
+          businessHasTemplate=report.has_template;
+          businessEntryCount=report.entry_count;
+          $("businessReset").hidden=!report.imported&&!businessEntryCount;
+          $("businessImportPanel").hidden=report.imported;
+          const t=report.totals, available=!report.billing_status;
+          const cards=[
+            ["Collected so far",available?businessMoney(t.collected):"Unavailable"],
+            ["Operating expenses",businessMoney(t.operating)],
+            ["Profit",available?businessMoney(t.surplus):"Unavailable"],
+            ["Invested",businessMoney(t.investment)],
+          ];
+          $("businessMetrics").innerHTML=cards.map(([label,value])=>`<div class="metric"><span class="hint">${esc(label)}</span><b>${esc(value)}</b></div>`).join("");
+          $("businessReview").textContent=t.review||t.undated?`${t.review} expenses need classification · ${t.undated} expenses have no date. Review imported costs before relying on these totals.`:"";
+          $("businessStatus").textContent=report.billing_status||"";
+          renderBusinessFunding(t);
+        } catch(error) {
+          if(id===businessRequestID) $("businessStatus").textContent=error.message;
+        }
+      }
+      function renderBusinessFunding(t) {
+        const partners=Object.entries(t.partners||{}).sort(([a],[b])=>a.localeCompare(b));
+        const netShared=p=>p.shared+p.shared_transfers;
+        $("businessSharedTotal").textContent="Total shared funding "+businessMoney(t.shared_funding);
+        $("businessFundingTotal").textContent="Total funding "+businessMoney(t.total_funding);
+        $("businessPartners").innerHTML=partners.map(([name,p])=>`<tr><td>${esc(name)}</td>`+
+          [p.shared,p.private,p.sent,p.received,netShared(p),p.shared+p.private+p.sent-p.received]
+            .map(value=>`<td>${esc(businessMoney(value))}</td>`).join("")+"</tr>").join("")||
+          "<tr><td colspan='7'>No partner funding recorded.</td></tr>";
+        let settlement="Transfers are included in net funding and do not affect business profit.";
+        if (partners.length===2) {
+          const [first,second]=partners;
+          const difference=netShared(first[1])-netShared(second[1]);
+          if (difference) {
+            const [payer,recipient]=difference>0?[second[0],first[0]]:[first[0],second[0]];
+            settlement=`To equalize shared funding, ${payer} can pay ${recipient} ${businessMoney(Math.abs(difference)/2)}, deposit ${businessMoney(Math.abs(difference))} into Shop Account, or ${recipient} can withdraw ${businessMoney(Math.abs(difference))} from Shop Account.`;
+          } else settlement="Shared funding is balanced.";
+        }
+        $("businessSettlement").textContent=settlement;
+      }
+      function businessRecordFilters() {
+        return {kind:businessKind,scope:$("businessScope").value,query:$("businessSearch").value.trim(),class:$("businessClassFilter").value};
+      }
+      function selectBusinessSection(kind) {
+        businessKind=kind;
+        document.querySelectorAll("[data-business-tab]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.businessTab===kind)));
+        $("businessExpenseSection").hidden=kind!=="expense";
+        $("businessTransferSection").hidden=kind!=="transfer";
+        $("businessAssetSection").hidden=kind!=="asset";
+        $("businessScopeField").hidden=kind!=="expense";
+        $("businessClassFilterField").hidden=kind!=="expense";
+        $("businessSearch").value="";
+        businessFiltersChanged();
+      }
+      function businessFiltersChanged() {
+        businessRows=[];
+        businessMatching=0;
+        clearBusinessSelection();
+        void loadBusinessRecords(1);
+      }
+      function scheduleBusinessSearch() {
+        businessRecordsID++;
+        businessRows=[];
+        businessMatching=0;
+        clearBusinessSelection();
+        clearTimeout(businessSearchTimer);
+        businessSearchTimer=setTimeout(businessFiltersChanged,250);
+      }
+      function businessPageSizeChanged() {
+        $("businessCustomLimitField").hidden=$("businessLimit").value!=="custom";
+        void loadBusinessRecords(1);
+      }
+      async function loadBusinessRecords(page=1) {
+        const id=++businessRecordsID;
+        const choice=$("businessLimit").value;
+        const limit=choice==="custom"?Number($("businessCustomLimit").value):Number(choice);
+        if (!Number.isInteger(limit)||limit<1||limit>10000) {
+          $("businessRecordsStatus").textContent="Enter a page size from 1 to 10,000.";
+          return;
+        }
+        try {
+          const result=await request("/api/business/records?"+new URLSearchParams({...businessRecordFilters(),limit,page}));
+          if(id!==businessRecordsID)return;
+          if(businessRecordsRevision&&businessRecordsRevision!==result.revision) {
+            businessSelected.clear();businessSelectedAll=false;
+          }
+          businessRecordsRevision=result.revision;
+          businessRows=result.rows;
+          businessPageNumber=result.page;
+          businessPages=result.pages;
+          businessMatching=result.total;
+          $("businessPayers").innerHTML=result.payers.map(value=>`<option value="${esc(value)}"></option>`).join("");
+          $("businessPageLabel").textContent=`Page ${businessPageNumber} of ${businessPages} · ${businessMatching} records`;
+          $("businessPrev").disabled=businessPageNumber<=1;
+          $("businessNext").disabled=businessPageNumber>=businessPages;
+          $("businessRecordsStatus").textContent="";
+          renderBusinessEntries();
+        } catch(error) {
+          if(id===businessRecordsID) $("businessRecordsStatus").textContent=error.message;
+        }
+      }
+      function renderBusinessEntries() {
+        const action=row=>`<button type="button" onclick="editBusinessEntry(${argument(row.kind)},${argument(row.id)})">Edit</button>`;
+        const cells=values=>values.map(value=>`<td>${esc(value||"—")}</td>`).join("");
+        const empty=span=>`<tr><td colspan="${span}">No records match.</td></tr>`;
+        if(businessKind==="expense") {
+          $("businessRows").innerHTML=businessRows.map(row=>`<tr><td><input type="checkbox" aria-label="Select ${esc(row.detail)}"
+            ${businessSelectedAll||businessSelected.has(row.id)?"checked":""} ${businessSelectedAll?"disabled":""}
+            onchange="selectBusinessExpense(${argument(row.id)},this.checked)"></td>`+
+            cells([row.date,row.shared?"Shared expense":"Private expense",row.detail,row.category,businessLabels[row.class],row.paid_by,businessMoney(row.amount_paise)])+
+            `<td>${action(row)}</td></tr>`).join("")||empty(9);
+          updateBusinessSelection();
+        } else if(businessKind==="transfer") {
+          $("businessTransferRows").innerHTML=businessRows.map(row=>"<tr>"+cells([row.date,row.detail,row.paid_by,row.to,businessMoney(row.amount_paise)])+
+            `<td>${action(row)}</td></tr>`).join("")||empty(6);
+        } else {
+          $("businessAssetRows").innerHTML=businessRows.map(row=>"<tr>"+cells([row.asset_id,row.detail,row.location,row.paid_by,businessMoney(row.amount_paise)])+
+            `<td>${action(row)}</td></tr>`).join("")||empty(6);
+        }
+      }
+      function updateBusinessSelection() {
+        const count=businessSelectedAll?businessMatching:businessSelected.size;
+        const selected=businessRows.filter(row=>businessSelected.has(row.id)).length;
+        const box=$("businessSelectPage");
+        box.checked=businessSelectedAll||!!businessRows.length&&selected===businessRows.length;
+        box.indeterminate=!businessSelectedAll&&selected>0&&selected<businessRows.length;
+        box.disabled=businessSelectedAll||!businessRows.length;
+        $("businessSelectionCount").textContent=count?count+" selected":"";
+        $("businessApplyClass").disabled=!count;
+        $("businessClearSelection").disabled=!count;
+        $("businessSelectAll").disabled=!businessMatching||businessSelectedAll;
+      }
+      function selectBusinessExpense(id,checked) {
+        if(checked)businessSelected.add(id);else businessSelected.delete(id);
+        updateBusinessSelection();
+      }
+      function selectBusinessPage(checked) {
+        for(const row of businessRows) {
+          if(checked)businessSelected.add(row.id);else businessSelected.delete(row.id);
+        }
+        renderBusinessEntries();
+      }
+      function selectAllBusinessExpenses() {
+        businessSelectedAll=true;
+        businessSelected.clear();
+        renderBusinessEntries();
+      }
+      function clearBusinessSelection() {
+        businessSelectedAll=false;
+        businessSelected.clear();
+        if(businessKind==="expense")renderBusinessEntries();
+      }
+      async function classifyBusinessSelection(button) {
+        button.disabled=true;
+        try {
+          const result=await request("/api/business/classify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+            revision:businessRecordsRevision,ids:[...businessSelected],all:businessSelectedAll,filter:businessRecordFilters(),class:$("businessBulkClass").value,category:$("businessBulkCategory").value
+          })});
+          clearBusinessSelection();
+          await refreshBusiness();
+          $("businessRecordsStatus").textContent=`Updated ${result.updated} expenses.`;
+        } catch(error) {$("businessRecordsStatus").textContent=error.message;}
+        finally {updateBusinessSelection();}
+      }
+      function editBusinessEntry(kind,id) {
+        const row=businessRows.find(entry=>entry.id===id)||{kind};
+        businessEditing=row;
+        $("businessEditorTitle").textContent=(row.id?"Edit ":"Add ")+businessLabels[kind].toLowerCase();
+        $("businessDetail").value=row.detail||"";
+        $("businessEntryDate").value=row.id?(row.date||""):billingTodayDate();
+        $("businessAmount").value=row.id?(row.amount_paise/100).toFixed(2):"";
+        $("businessPayerLabel").firstChild.textContent=kind==="asset"?"Owner ":kind==="transfer"?"From ":"Paid by ";
+        $("businessPayer").value=row.paid_by||"";
+        $("businessTo").value=row.to||"";
+        $("businessCategory").value=row.category||"";
+        $("businessClass").value=row.class||"operating";
+        $("businessShared").value=(row.id?row.shared:$("businessScope").value!=="private")?"shared":"private";
+        $("businessAssetID").value=row.asset_id||"";
+        $("businessLocation").value=row.location||"";
+        document.querySelectorAll("[data-business-field]").forEach(label=>label.hidden=label.dataset.businessField!==kind);
+        $("businessEditorStatus").textContent="";
+        $("businessEditor").showModal();
+      }
+      async function saveBusinessEntry(event) {
+        event.preventDefault();
+        const button=$("businessSave"), row=businessEditing;
+        const entry={id:row.id,sync_version:row.sync_version,kind:row.kind,date:$("businessEntryDate").value,detail:$("businessDetail").value,
+          paid_by:$("businessPayer").value,to:$("businessTo").value,category:$("businessCategory").value,
+          class:$("businessClass").value,shared:$("businessShared").value==="shared",asset_id:$("businessAssetID").value,
+          location:$("businessLocation").value,amount_paise:Math.round(Number($("businessAmount").value)*100)};
+        button.disabled=true;
+        try {
+          await request("/api/business/entry",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(entry)});
+          $("businessEditor").close();
+          if(row.kind!==businessKind) selectBusinessSection(row.kind);
+          await refreshBusiness();
+        } catch(error) { $("businessEditorStatus").textContent=error.message; }
+        finally {button.disabled=false;}
+      }
+      function startBusinessExport() {
+        if (businessHasTemplate) { void exportBusinessWorkbook(); return; }
+        $("businessStatus").textContent="Choose the original GameZone.xlsx to use as the export template.";
+        $("businessExportTemplate").click();
+      }
+      function exportBusinessWithTemplate(input) {
+        const template=input.files?.[0];
+        input.value="";
+        if(template) void exportBusinessWorkbook(template);
+      }
+      async function exportBusinessWorkbook(template) {
+        const button=$("businessExport"), status=$("businessStatus");
+        button.disabled=true;
+        status.textContent="Preparing the Excel workbook…";
+        try {
+          const response=await fetchLANFirst("/api/business/export.xlsx",{method:"POST",body:template});
+          if (response.headers.get("X-Timer-Login")==="required") promptForProxy();
+          if (!response.ok) {
+            const error=await response.json().catch(()=>null);
+            throw new Error(error?.error||"Excel export failed (HTTP "+response.status+").");
+          }
+          if (!(response.headers.get("Content-Type")||"").includes("spreadsheetml.sheet")) throw new Error("The dashboard did not return an Excel file.");
+          const url=URL.createObjectURL(await response.blob());
+          const link=document.createElement("a");
+          link.href=url;
+          link.download="GameZone-"+billingTodayDate()+".xlsx";
+          link.click();
+          setTimeout(()=>URL.revokeObjectURL(url),1000);
+          status.textContent="Business workbook downloaded.";
+        } catch(error) {status.textContent=error.message;}
+        finally {button.disabled=false;}
+      }
+      async function resetBusinessLedger(button) {
+        if(!businessRevision||!confirm("Clear all "+businessEntryCount+" business records, including manually entered expenses, transfers and assets? You can then import again. Billing transactions will be kept."))return;
+        button.disabled=true;
+        try {
+          const result=await request("/api/business",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({revision:businessRevision})});
+          $("businessWorkbook").value="";
+          clearBusinessImport();
+          clearBusinessSelection();
+          await refreshBusiness();
+          $("businessStatus").textContent=`Cleared ${result.removed} business records. You can import again.`;
+        } catch(error) {$("businessStatus").textContent=error.message;}
+        finally {button.disabled=false;}
+      }
+      function clearBusinessImport() {
+        businessImport=null;
+        $("businessCommit").hidden=true;
+        $("businessImportPreview").textContent="";
+        $("businessImportStatus").textContent="";
+      }
+      async function previewBusinessImport(button) {
+        clearBusinessImport();
+        const file=$("businessWorkbook").files?.[0];
+        if(!file) { $("businessImportStatus").textContent="Choose an Excel workbook.";return; }
+        button.disabled=true;
+        try {
+          const result=await request("/api/business/import",{method:"POST",body:file});
+          if ($("businessWorkbook").files?.[0]!==file) return;
+          businessImport={file,revision:result.revision};
+          const rows=result.preview.entries||[], counts={expense:0,transfer:0,asset:0};
+          for(const row of rows) counts[row.kind]++;
+          $("businessImportStatus").textContent=`${counts.expense} expenses · ${counts.transfer} transfers · ${counts.asset} assets · ${result.preview.duplicates} duplicate purchases merged`;
+          $("businessImportPreview").innerHTML=`<ul>${result.preview.warnings.map(text=>`<li>${esc(text)}</li>`).join("")}</ul>
+            <details><summary>Review all ${rows.length} records</summary><div class="table-wrap"><table>
+            <thead><tr><th>Source</th><th>Date</th><th>Type</th><th>Details</th><th>Amount</th></tr></thead>
+            <tbody>${rows.map(row=>`<tr><td>${esc(row.source)}</td><td>${esc(row.date||"—")}</td><td>${esc(businessLabels[row.kind])}</td><td>${esc(row.detail)}</td><td>${esc(businessMoney(row.amount_paise))}</td></tr>`).join("")}</tbody>
+            </table></div></details>`;
+          $("businessCommit").hidden=!rows.length;
+        } catch(error) { $("businessImportStatus").textContent=error.message; }
+        finally {button.disabled=false;}
+      }
+      async function commitBusinessImport(button) {
+        if(!businessImport)return;
+        const {file,revision}=businessImport;
+        button.disabled=true;
+        try {
+          const result=await request("/api/business/import?"+new URLSearchParams({commit:"1",revision}),{method:"POST",body:file});
+          clearBusinessImport();
+          clearBusinessSelection();
+          await refreshBusiness();
+          $("businessStatus").textContent=`Imported ${result.imported} records. Review the expense classifications before using payback totals.`;
+        } catch(error) {$("businessImportStatus").textContent=error.message;}
+        finally {button.disabled=false;}
+      }
+
       function showAdminBilling(){
         selected = null;
         showPage("adminBilling");
@@ -4012,7 +4617,7 @@
         if (!select) return;
         const previous = select.value;
         const categories = [...new Set(billingCatalog.entries.map(entry => entry.category))];
-        select.innerHTML = '<option value="">All pricing groups</option>' + categories
+        select.innerHTML = '<option value="">All groups</option>' + categories
           .map(category => `<option value="${esc(category)}">${esc(category)}</option>`).join("");
         if (categories.includes(previous)) select.value = previous;
       }
@@ -4137,10 +4742,85 @@
       restoreDashboardView();
       loadThemes();
       updatePollingMenu();
+      function labelMobileRecords(table) {
+        const area=table.closest(".table-wrap, #todayBills, #settingsPage");
+        if(!area) return;
+        const headers=Array.from(table.tHead?.rows[0]?.cells||[]);
+        if(!headers.length)return;
+        table.setAttribute("data-mobile-records","");
+        table.setAttribute("role","table");
+        if(table.tHead) table.tHead.setAttribute("role","rowgroup");
+        for(const header of headers) {
+          header.setAttribute("role","columnheader");
+          header.parentElement.setAttribute("role","row");
+        }
+        for(const body of table.tBodies) {
+          body.setAttribute("role","rowgroup");
+          for(const row of body.rows) {
+            row.setAttribute("role","row");
+            Array.from(row.cells).forEach((cell,i)=>{
+              cell.setAttribute("role","cell");
+              if (cell.colSpan>1) return;
+              const title=headers[i]?.textContent.trim()||"";
+              cell.setAttribute("data-mobile-label",title);
+              if(cell.querySelector("button, input:not([type=checkbox]), select")||
+                 /^(details|description|customer \/ sale|customer|asset|device|actions)$/i.test(title)) {
+                cell.setAttribute("data-mobile-wide","");
+              } else cell.removeAttribute("data-mobile-wide");
+            });
+          }
+        }
+      }
+      function wireMobileTables() {
+        if(typeof MutationObserver==="undefined")return;
+        const root=document.querySelector(".wrap");
+        const media=window.matchMedia("(max-width: 720px)");
+        const observer=new MutationObserver(records=>{
+          const tables=new Set();
+          for(const record of records) {
+            const parent=record.target.closest?.("table");
+            if(parent) tables.add(parent);
+            for(const node of record.addedNodes) {
+              if(node.nodeType!==1)continue;
+              if(node.matches("table"))tables.add(node);
+              node.querySelectorAll("table").forEach(table=>tables.add(table));
+            }
+          }
+          tables.forEach(labelMobileRecords);
+        });
+        const update=()=>{
+          observer.disconnect();
+          if(!media.matches || !root)return;
+          root.querySelectorAll("table").forEach(labelMobileRecords);
+          observer.observe(root,{childList:true,subtree:true});
+        };
+        media.addEventListener?.("change",update);
+        update();
+      }
+      wireMobileTables();
+      if(typeof ResizeObserver!=="undefined") {
+        let chartWidth=0;
+        const chart=$("analyticsDailyChart");
+        const resizeChart=new ResizeObserver(()=>{
+          if(chart.clientWidth && chart.clientWidth!==chartWidth) {
+            chartWidth=chart.clientWidth;
+            renderBillingAnalyticsGroupedChart();
+          }
+        });
+        resizeChart.observe(chart);
+      }
       document.addEventListener?.("click",event=>{
-        if (!event.target.closest(".nav-group") || event.target.closest(".nav-menu button")) closeNavMenus();
+        if (event.target.closest("#mobileMenuButton")) return;
+        if (!event.target.closest("#mainNavigation") || event.target.closest(".nav-menu button")) closeNavMenus();
+        else if(!event.target.closest(".nav-group"))closeNavMenus(false);
       });
-      document.addEventListener?.("keydown",event=>{if(event.key==="Escape")closeNavMenus();});
+      document.addEventListener?.("keydown",event=>{
+        if(event.key==="Escape"){
+          const open=$("mainNavigation").hasAttribute("data-mobile-open");
+          closeNavMenus();
+          if(open)$("mobileMenuButton").focus();
+        }
+      });
       refreshSavedList();
       loadBilling();
       setInterval(refreshSavedList, 15000);
@@ -4155,6 +4835,8 @@
       }, 15000);
       setInterval(falsePollingTick, 1000);
       setInterval(refreshReconcile,5000);
+      setInterval(()=>{if(!$("reconcilePage").hidden)void refreshBusinessSync();},3000);
+      setInterval(()=>{if($("reconcilePage").hidden)void refreshBusinessSync();},30000);
       if (window.location?.href) {
         const currentURL = new URL(window.location.href);
         const outcome = currentURL.searchParams.get("drive");
@@ -4172,7 +4854,20 @@
 
     </script>
 
-    <button type="button" id="chat-launcher" aria-controls="dashboard-chat" aria-expanded="false">Chat</button>
+    <div id="dashboard-tools">
+      <button type="button" id="traffic-launcher" aria-haspopup="dialog">Traffic</button>
+      <button type="button" id="chat-launcher" aria-controls="dashboard-chat" aria-expanded="false">Chat <span id="chat-unread" hidden></span></button>
+    </div>
+    <dialog id="traffic-dialog" aria-labelledby="traffic-title">
+      <div class="chat-header"><strong id="traffic-title">Server traffic</strong><form method="dialog"><button>Close</button></form></div>
+      <p>HTTP payload handled by this server since startup. Each leg of a proxy request is counted separately.</p>
+      <p id="traffic-summary" role="status"></p>
+      <button type="button" id="traffic-refresh">Refresh</button>
+      <div class="traffic-table"><table>
+        <thead><tr><th>Traffic</th><th>Peer</th><th>Requests</th><th>Received</th><th>Sent</th></tr></thead>
+        <tbody id="traffic-rows"></tbody>
+      </table></div>
+    </dialog>
     <section id="dashboard-chat" aria-labelledby="chat-title" hidden>
       <div class="chat-header">
         <strong id="chat-title">Dashboard chat</strong>
@@ -4182,9 +4877,10 @@
       <div id="chat-messages" role="log" aria-label="Messages from the last 24 hours"></div>
       <p id="chat-status" role="status"></p>
       <form class="chat-compose" id="chat-form">
-        <input id="chat-text" aria-label="Message" placeholder="Write a message" maxlength="500" required autocomplete="off">
+        <input id="chat-text" aria-label="Message" placeholder="Write a message" maxlength="500" autocomplete="off">
         <button type="submit">Send</button>
       </form>
+      <input id="chat-attachment" form="chat-form" type="file" aria-label="Attach a file, up to 25 MiB">
     </section>
     <script>
       (() => {
@@ -4203,21 +4899,68 @@
         name.placeholder = "Guest " + browserID.slice(0,6).toUpperCase();
         name.addEventListener("input", () => save("dashboard-chat-name", name.value));
 
+        const attachment = byID("chat-attachment"), badge = byID("chat-unread");
+        const readKey = "dashboard-chat-read-through";
+        let readThrough = saved(readKey) || "";
+        let checking = false;
+        function markRead(stamp) {
+          if (stamp) {readThrough = stamp; save(readKey,stamp);}
+          updateBadge(0);
+        }
+        function updateBadge(count) {
+          badge.hidden = !count;
+          badge.textContent = count > 99 ? "99+" : String(count);
+          launcher.setAttribute("aria-label",count ? "Chat, "+count+" unread messages" : "Chat");
+        }
+        async function checkUnread() {
+          if (!panel.hidden || checking) return;
+          checking = true;
+          try {
+            const cursor = saved(readKey) || readThrough;
+            const unread = await chatRequest(undefined,"/api/chat?unread="+browserID+"&since="+encodeURIComponent(cursor));
+            if (!panel.hidden) return;
+            if (!cursor && !(saved(readKey) || readThrough)) markRead(unread.now);
+            else if ((saved(readKey) || readThrough) === cursor) updateBadge(unread.count);
+          } catch {} finally { checking = false; }
+        }
+        setInterval(checkUnread,5000);
+
         let poll, loading = false, sending = false, previous = "";
-        async function chatRequest(options) {
+        async function chatFetch(path,options) {
           const headers = new Headers(options?.headers);
           headers.set("X-Floating-Timer-Chat","lan");
-          const response = await fetchLANFirst("/api/chat",options,headers);
+          const response = await fetchLANFirst(path,options,headers);
           if (response.status === 401) throw new Error("Sign in to this dashboard to use chat.");
+          return response;
+        }
+        async function chatRequest(options,path = "/api/chat") {
+          const response = await chatFetch(path,options);
           const data = await response.json();
           if (!response.ok) throw new Error(data.error || "Chat is unavailable.");
-          return data;
+          return path === "/api/chat" && !options ? {messages:data,stamp:response.headers.get("X-Chat-Read-Through")} : data;
+        }
+        async function downloadAttachment(file) {
+          try {
+            const response = await chatFetch("/api/chat/files/"+encodeURIComponent(file.id));
+            if (!response.ok) throw new Error("Attachment unavailable.");
+            const url = URL.createObjectURL(await response.blob());
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = file.name;
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url),30000);
+          } catch (error) {
+            status.dataset.source = "download";
+            status.textContent = error.message;
+          }
         }
         async function refresh() {
           if (panel.hidden || loading || sending) return;
           loading = true;
           try {
-            const messages = await chatRequest();
+            const {messages,stamp} = await chatRequest();
+            if (panel.hidden) return;
+            markRead(stamp || messages.at(-1)?.sent_at);
             const snapshot = JSON.stringify(messages);
             if (snapshot !== previous) {
               const atBottom = !log.children.length || log.scrollHeight - log.scrollTop - log.clientHeight < 32;
@@ -4235,6 +4978,13 @@
                 text.className = "chat-text";
                 text.textContent = message.text;
                 row.append(author,time,text);
+                if (message.attachment) {
+                  const download = document.createElement("button");
+                  download.type = "button";
+                  download.textContent = "Download "+message.attachment.name;
+                  download.addEventListener("click",() => void downloadAttachment(message.attachment));
+                  row.append(download);
+                }
                 fragment.append(row);
               }
               log.replaceChildren(fragment);
@@ -4272,10 +5022,25 @@
         form.addEventListener("submit", async event => {
           event.preventDefault();
           const text = input.value.trim();
-          if (!text || sending) return;
+          const file = attachment.files[0];
+          if ((!text && !file) || sending) return;
+          if (file && file.size > 25*1024*1024) {
+            status.dataset.source = "send";
+            status.textContent = "Attachments must be 25 MiB or smaller.";
+            return;
+          }
           sending = send.disabled = true;
           try {
-            await chatRequest({method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({browser_id:browserID,name:name.value,text})});
+            const fields = {browser_id:browserID,name:name.value,text};
+            if (file) {
+              const body = new FormData();
+              for (const [key,value] of Object.entries(fields)) body.append(key,value);
+              body.append("attachment",file);
+              await chatRequest({method:"POST",body});
+              if (attachment.files[0] === file) attachment.value = "";
+            } else {
+              await chatRequest({method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(fields)});
+            }
             if (input.value.trim() === text) input.value = "";
             status.textContent = "";
           } catch (error) {
@@ -4286,6 +5051,35 @@
             void refresh();
           }
         });
+        const traffic = byID("traffic-dialog"), trafficRows = byID("traffic-rows");
+        const trafficSummary = byID("traffic-summary"), trafficRefresh = byID("traffic-refresh");
+        const number = new Intl.NumberFormat();
+        const bytes = value => number.format(value)+" B";
+        async function refreshTraffic() {
+          trafficRefresh.disabled = true;
+          try {
+            const report = await request("/api/traffic");
+            const total = report.total;
+            trafficSummary.textContent = number.format(total.requests)+" requests · "+bytes(total.received)+" received · "+bytes(total.sent)+" sent · Since "+new Date(report.since).toLocaleString();
+            const fragment = document.createDocumentFragment();
+            for (const item of report.rows) {
+              const row = document.createElement("tr");
+              for (const value of [item.scope,item.peer,number.format(item.requests),bytes(item.received),bytes(item.sent)]) {
+                const cell = document.createElement("td");
+                cell.textContent = value;
+                row.append(cell);
+              }
+              fragment.append(row);
+            }
+            trafficRows.replaceChildren(fragment);
+          } catch (error) {
+            trafficSummary.textContent = error.message;
+          } finally {
+            trafficRefresh.disabled = false;
+          }
+        }
+        byID("traffic-launcher").addEventListener("click",() => {traffic.showModal(); void refreshTraffic();});
+        trafficRefresh.addEventListener("click",() => void refreshTraffic());
       })();
     </script>
   </body>

@@ -189,7 +189,7 @@ func (m *shutdownManager) send(ctx context.Context, target shutdownTarget, id, p
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	res, err := m.client.Do(req)
+	res, err := trafficHTTPClient(m.client, "Outbound HTTP").Do(req)
 	if err != nil {
 		return errors.New("PC did not respond")
 	}
