@@ -42,6 +42,7 @@ business/
 business-ledger.json
 business-ledger.json.migrated
 dashboard_chat.jsonl
+grafana-telemetry.json
 chat-attachments/
 proxy-auth.json
 proxy-auth.json.sessions.json

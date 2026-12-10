@@ -1136,6 +1136,12 @@ func setupSystemTray(myApp fyne.App) {
 			logf("tray", "Disable dragging failed: %v", err)
 		}
 	})
+	openUIItem := fyne.NewMenuItem("Open Web UI", func() {
+		address := &url.URL{Scheme: "http", Host: net.JoinHostPort("localhost", strconv.Itoa(appConfig.UIDiscoveryPort))}
+		if err := myApp.OpenURL(address); err != nil {
+			logf("tray", "could not open web UI: %v", err)
+		}
+	})
 	quitItem := fyne.NewMenuItem("Quit", func() {
 		logf("tray", "Quit clicked, scheduling app.Quit()")
 		fyne.Do(func() { myApp.Quit() })
@@ -1153,6 +1159,8 @@ func setupSystemTray(myApp fyne.App) {
 	// Windows systray backend has known reliability problems with nested
 	// ChildMenu items, so flat top-level items sidestep that path entirely.
 	menu := fyne.NewMenu(WindowTitle,
+		openUIItem,
+		fyne.NewMenuItemSeparator(),
 		pauseItem,
 		playItem,
 		fyne.NewMenuItemSeparator(),
@@ -1198,6 +1206,7 @@ func main() {
 	}()
 	defer uiListener.Close()
 	initializeOnBehalfTimers()
+	loadFaroCollector()
 	go startManagementService(uiListener)
 
 	// Must run before any GetSystemMetrics/positioning call, or the values

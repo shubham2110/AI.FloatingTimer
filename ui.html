@@ -782,30 +782,30 @@
     <header>
       <div class="brand"><h1>Overlay Timer Manager <small style="font-size:.65em;font-weight:inherit;white-space:nowrap">v__DASHBOARD_VERSION__</small></h1>
         <div class="metrics">
-          <button type="button" class="metric metric-filter" data-pc-filter="online" aria-pressed="false" aria-label="Filter to online PCs" onclick="setDashboardStatusFilter('online')"><span class="hint">Online</span><b id="metricOnline">0</b></button>
-          <button type="button" class="metric metric-filter" data-pc-filter="running" aria-pressed="false" aria-label="Filter to running PCs" onclick="setDashboardStatusFilter('running')"><span class="hint">Running</span><b id="metricRunning">0</b></button>
-          <button type="button" class="metric metric-filter" data-pc-filter="paused" aria-pressed="false" aria-label="Filter to paused PCs" onclick="setDashboardStatusFilter('paused')"><span class="hint">Paused</span><b id="metricPaused">0</b></button>
-          <button type="button" class="metric metric-filter" data-pc-filter="offline" aria-pressed="false" aria-label="Filter to offline PCs" onclick="setDashboardStatusFilter('offline')"><span class="hint">Offline</span><b id="metricOffline">0</b></button>
-          <button type="button" class="metric metric-filter" data-pc-filter="all" aria-pressed="true" aria-label="Show all PCs" onclick="setDashboardStatusFilter('all')"><span class="hint">All</span><b id="metricTotal">0</b></button>
+          <button type="button" class="metric metric-filter" data-pc-filter="online" aria-pressed="false" aria-label="Filter to online PCs" onclick="setDashboardStatusFilter('online')" data-telemetry-control="Filter to online PCs"><span class="hint">Online</span><b id="metricOnline">0</b></button>
+          <button type="button" class="metric metric-filter" data-pc-filter="running" aria-pressed="false" aria-label="Filter to running PCs" onclick="setDashboardStatusFilter('running')" data-telemetry-control="Filter to running PCs"><span class="hint">Running</span><b id="metricRunning">0</b></button>
+          <button type="button" class="metric metric-filter" data-pc-filter="paused" aria-pressed="false" aria-label="Filter to paused PCs" onclick="setDashboardStatusFilter('paused')" data-telemetry-control="Filter to paused PCs"><span class="hint">Paused</span><b id="metricPaused">0</b></button>
+          <button type="button" class="metric metric-filter" data-pc-filter="offline" aria-pressed="false" aria-label="Filter to offline PCs" onclick="setDashboardStatusFilter('offline')" data-telemetry-control="Filter to offline PCs"><span class="hint">Offline</span><b id="metricOffline">0</b></button>
+          <button type="button" class="metric metric-filter" data-pc-filter="all" aria-pressed="true" aria-label="Show all PCs" onclick="setDashboardStatusFilter('all')" data-telemetry-control="Show all PCs"><span class="hint">All</span><b id="metricTotal">0</b></button>
           <div class="metric"><span class="hint">Today's revenue</span><b
               id="metricRevenue">--</b></div>
         </div>
       </div>
-      <button type="button" class="mobile-menu-button" id="mobileMenuButton" aria-controls="mainNavigation" aria-expanded="false" onclick="toggleMobileMenu(this)"><span aria-hidden="true">☰</span> Menu</button>
+      <button type="button" class="mobile-menu-button" id="mobileMenuButton" aria-controls="mainNavigation" aria-expanded="false" onclick="toggleMobileMenu(this)" data-telemetry-control="☰ Menu"><span aria-hidden="true">☰</span> Menu</button>
       <nav class="header-actions" id="mainNavigation" aria-label="Main navigation">
-        <button type="button" onclick="showDashboard()">Dashboard</button><button id="reconcileNav" type="button" onclick="showPage('reconcilePage');refreshReconcile();refreshBusinessSync()">Force Sync</button>
+        <button type="button" onclick="showDashboard()" data-telemetry-control="Dashboard">Dashboard</button><button id="reconcileNav" type="button" onclick="showPage('reconcilePage');refreshReconcile();refreshBusinessSync()" data-telemetry-control="Force Sync">Force Sync</button>
         <div class="nav-group">
           <div class="nav-split">
-            <button type="button" id="refreshButton" onclick="refreshNow()">Refresh</button>
+            <button type="button" id="refreshButton" onclick="refreshNow()" data-telemetry-control="Refresh">Refresh</button>
             <button type="button" class="nav-caret" aria-label="Refresh options" aria-expanded="false"
-              onclick="toggleNavMenu(this)">▾</button>
+              onclick="toggleNavMenu(this)" data-telemetry-control="Refresh options">▾</button>
           </div>
           <div class="nav-menu">
-            <button type="button" onclick="openSettings()">Set polling interval</button>
-            <button type="button" onclick="toggleFalsePolling()">False polling <span id="falsePollingState">Enabled</span></button>
-            <button type="button" onclick="toggleProxy()">Proxy mode <span id="proxyState">Off</span></button>
-            <button type="button" onclick="forgetProxyLogin()">Forget proxy login</button>
-            <button type="button" onclick="showProxyLogin(true)">Change node proxy password</button>
+            <button type="button" onclick="openSettings()" data-telemetry-control="Set polling interval">Set polling interval</button>
+            <button type="button" onclick="toggleFalsePolling()" data-telemetry-control="False polling Enabled">False polling <span id="falsePollingState">Enabled</span></button>
+            <button type="button" onclick="toggleProxy()" data-telemetry-control="Proxy mode Off">Proxy mode <span id="proxyState">Off</span></button>
+            <button type="button" onclick="forgetProxyLogin()" data-telemetry-control="Forget proxy login">Forget proxy login</button>
+            <button type="button" onclick="showProxyLogin(true)" data-telemetry-control="Change node proxy password">Change node proxy password</button>
             <label class="nav-setting">Dashboard theme
               <select id="dashboardStyle" onchange="setDashboardStyle(this.value)">
                 <option value="legacy">Legacy</option><option value="new">New</option>
@@ -814,37 +814,37 @@
               </select>
             </label>
             <label class="nav-setting">Upload theme <input id="themeUpload" type="file" accept=".json,application/json" onchange="uploadTheme(this)"></label>
-            <button type="button" onclick="downloadThemeExample()">Download theme template</button>
+            <button type="button" onclick="downloadThemeExample()" data-telemetry-control="Download theme template">Download theme template</button>
             <small id="themeStatus" role="status"></small>
-            <button type="button" id="traffic-launcher" aria-haspopup="dialog">Traffic</button>
-            <button type="button" onclick="toggleTimerUnits()">Time units <span id="timerUnitsState">Hidden</span></button>
+            <button type="button" id="traffic-launcher" aria-haspopup="dialog" data-telemetry-control="Traffic">Traffic</button>
+            <button type="button" onclick="toggleTimerUnits()" data-telemetry-control="Time units Hidden">Time units <span id="timerUnitsState">Hidden</span></button>
           </div>
         </div>
         <div class="nav-group">
-          <button type="button" aria-expanded="false" onclick="toggleNavMenu(this)">System Discovery <span aria-hidden="true">▾</span></button>
+          <button type="button" aria-expanded="false" onclick="toggleNavMenu(this)" data-telemetry-control="System Discovery">System Discovery <span aria-hidden="true">▾</span></button>
           <div class="nav-menu">
-            <button type="button" onclick="openPC()">Add System</button>
-            <button type="button" id="discoverButton" onclick="discoverNow()">Discover</button>
+            <button type="button" onclick="openPC()" data-telemetry-control="Add System">Add System</button>
+            <button type="button" id="discoverButton" onclick="discoverNow()" data-telemetry-control="Discover">Discover</button>
             <details id="pcSelection">
               <summary>Select Active Systems <span id="activeCount"></span></summary>
               <div id="activePCs" class="list"></div>
             </details>
-            <button type="button" onclick="cleanUnselected()">Clean Unselected PCs</button>
-            <button type="button" id="cleanOfflineButton" onclick="cleanOffline()">Clean Offline PCs</button>
-            <button type="button" onclick="showSystems()">Systems</button>
-            <button type="button" class="danger" onclick="forceShutdownAll(this)">Force shutdown all PCs</button>
+            <button type="button" onclick="cleanUnselected()" data-telemetry-control="Clean Unselected PCs">Clean Unselected PCs</button>
+            <button type="button" id="cleanOfflineButton" onclick="cleanOffline()" data-telemetry-control="Clean Offline PCs">Clean Offline PCs</button>
+            <button type="button" onclick="showSystems()" data-telemetry-control="Systems">Systems</button>
+            <button type="button" class="danger" onclick="forceShutdownAll(this)" data-telemetry-control="Force shutdown all PCs">Force shutdown all PCs</button>
           </div>
         </div>
         <div class="nav-group">
-          <button type="button" aria-expanded="false" onclick="toggleNavMenu(this)">Billing <span aria-hidden="true">▾</span></button>
+          <button type="button" aria-expanded="false" onclick="toggleNavMenu(this)" data-telemetry-control="Billing">Billing <span aria-hidden="true">▾</span></button>
           <div class="nav-menu">
-            <button type="button" onclick="showDashboard(); closeNavMenus(); $('snackAmount').scrollIntoView({block:'center'}); $('snackAmount').focus()">Add Snack</button>
-            <button type="button" onclick="showBillingReports()">Billing Reports</button>
-            <button type="button" onclick="showAdminBilling()">Admin Billing</button>
-            <button type="button" onclick="openPricing()">Set Pricing</button>
+            <button type="button" onclick="showDashboard(); closeNavMenus(); $('snackAmount').scrollIntoView({block:'center'}); $('snackAmount').focus()" data-telemetry-control="Add Snack">Add Snack</button>
+            <button type="button" onclick="showBillingReports()" data-telemetry-control="Billing Reports">Billing Reports</button>
+            <button type="button" onclick="showAdminBilling()" data-telemetry-control="Admin Billing">Admin Billing</button>
+            <button type="button" onclick="openPricing()" data-telemetry-control="Set Pricing">Set Pricing</button>
           </div>
         </div>
-        <button type="button" onclick="showBusiness()">Business</button>
+        <button type="button" onclick="showBusiness()" data-telemetry-control="Business">Business</button>
       </nav>
     </header>
     <div class="wrap">
@@ -871,7 +871,7 @@
           <input id="snackAmount" type="number" min="1" max="9999999" required list="snackPrices" placeholder="Amount ₹" aria-label="Snack amount in rupees">
           <datalist id="snackPrices"><option value="5"><option value="10"><option value="15"><option value="20"></datalist>
           <select id="snackSession" aria-label="PC buying snacks" required></select>
-          <button type="submit" id="snackAdd" class="primary">Add Snack</button>
+          <button type="submit" id="snackAdd" class="primary" data-telemetry-control="Add Snack">Add Snack</button>
         </form><small id="snackStatus" role="status"></small>
         <section class="panel todays-bills">
           <div class="bills-heading"><h2>Today's bills</h2>
@@ -879,8 +879,8 @@
               placeholder="Search bills" oninput="renderTodayBills()">
           </div>
           <div class="row"><details><summary>Columns</summary><div id="billColumnChoices"></div></details>
-          <span id="selectedBillTotals"></span><button id="paySelected" hidden onclick="paySelectedBills(this)">Mark selected paid</button>
-          <button id="removeSelected" class="danger" hidden onclick="removeSelectedBills(this)">Remove selected</button></div>
+          <span id="selectedBillTotals"></span><button id="paySelected" hidden onclick="paySelectedBills(this)" data-telemetry-control="Mark selected paid">Mark selected paid</button>
+          <button id="removeSelected" class="danger" hidden onclick="removeSelectedBills(this)" data-telemetry-control="Remove selected">Remove selected</button></div>
           <small id="todayPaymentStatus" role="status"></small><div id="todayBills" style="overflow-x:auto"></div>
         </section>
       </section><section id="billingReports" hidden>
@@ -894,10 +894,10 @@
             <div class="hint">Daily collections by session date (Asia/Kolkata), with average per calendar day.</div>
           </div>
           <div class="analytics-periods" role="group" aria-label="Collection chart period">
-            <button type="button" data-analytics-period="week" aria-pressed="false" onclick="setBillingAnalyticsPeriod('week')">1W</button>
-            <button type="button" data-analytics-period="month" aria-pressed="true" onclick="setBillingAnalyticsPeriod('month')">1M</button>
-            <button type="button" data-analytics-period="six-months" aria-pressed="false" onclick="setBillingAnalyticsPeriod('six-months')">6M</button>
-            <button type="button" data-analytics-period="custom" aria-pressed="false" onclick="setBillingAnalyticsPeriod('custom')">Custom</button>
+            <button type="button" data-analytics-period="week" aria-pressed="false" onclick="setBillingAnalyticsPeriod('week')" data-telemetry-control="1W">1W</button>
+            <button type="button" data-analytics-period="month" aria-pressed="true" onclick="setBillingAnalyticsPeriod('month')" data-telemetry-control="1M">1M</button>
+            <button type="button" data-analytics-period="six-months" aria-pressed="false" onclick="setBillingAnalyticsPeriod('six-months')" data-telemetry-control="6M">6M</button>
+            <button type="button" data-analytics-period="custom" aria-pressed="false" onclick="setBillingAnalyticsPeriod('custom')" data-telemetry-control="Custom">Custom</button>
           </div>
         </div>
         <div id="analyticsCustomRange" class="analytics-range" hidden>
@@ -954,17 +954,17 @@
             </div>
             <div class="row">
               <div class="analytics-periods" role="group" aria-label="Consolidated report period">
-                <button type="button" data-consolidated-period="day" aria-pressed="true" onclick="setConsolidatedPeriod('day')">D</button>
-                <button type="button" data-consolidated-period="week" aria-pressed="false" onclick="setConsolidatedPeriod('week')">W</button>
-                <button type="button" data-consolidated-period="month" aria-pressed="false" onclick="setConsolidatedPeriod('month')">M</button>
-                <button type="button" data-consolidated-period="year" aria-pressed="false" onclick="setConsolidatedPeriod('year')">Y</button>
-                <button type="button" data-consolidated-period="custom" aria-pressed="false" onclick="setConsolidatedPeriod('custom')">Custom</button>
+                <button type="button" data-consolidated-period="day" aria-pressed="true" onclick="setConsolidatedPeriod('day')" data-telemetry-control="D">D</button>
+                <button type="button" data-consolidated-period="week" aria-pressed="false" onclick="setConsolidatedPeriod('week')" data-telemetry-control="W">W</button>
+                <button type="button" data-consolidated-period="month" aria-pressed="false" onclick="setConsolidatedPeriod('month')" data-telemetry-control="M">M</button>
+                <button type="button" data-consolidated-period="year" aria-pressed="false" onclick="setConsolidatedPeriod('year')" data-telemetry-control="Y">Y</button>
+                <button type="button" data-consolidated-period="custom" aria-pressed="false" onclick="setConsolidatedPeriod('custom')" data-telemetry-control="Custom">Custom</button>
               </div>
               <label>Anchor date
                 <input id="billingReportAnchorDate" type="date" onchange="setConsolidatedAnchor(this.value)" />
               </label>
               <button id="syncBillingReportsButton" class="primary"
-                onclick="syncBillingNow('syncBillingReportsButton')">Sync PCs</button>
+                onclick="syncBillingNow('syncBillingReportsButton')" data-telemetry-control="Sync PCs">Sync PCs</button>
             </div>
           </div>
           <div id="billingReportCustomRange" class="analytics-range" hidden>
@@ -1023,17 +1023,17 @@
         <div class="top business-heading">
           <h1>Business</h1>
           <div class="row">
-            <button type="button" class="primary" onclick="editBusinessEntry('expense')">Add expense</button>
-            <button type="button" onclick="editBusinessEntry('transfer')">Add transfer</button>
-            <button type="button" onclick="editBusinessEntry('asset')">Add asset</button>
-            <button type="button" id="businessExport" onclick="startBusinessExport()">Export Excel</button>
+            <button type="button" class="primary" onclick="editBusinessEntry('expense')" data-telemetry-control="Add expense">Add expense</button>
+            <button type="button" onclick="editBusinessEntry('transfer')" data-telemetry-control="Add transfer">Add transfer</button>
+            <button type="button" onclick="editBusinessEntry('asset')" data-telemetry-control="Add asset">Add asset</button>
+            <button type="button" id="businessExport" onclick="startBusinessExport()" data-telemetry-control="Export Excel">Export Excel</button>
             <input id="businessExportTemplate" type="file" accept=".xlsx" aria-label="Choose original Excel template" onchange="exportBusinessWithTemplate(this)" hidden>
           </div>
         </div>
         <section class="panel">
           <div class="top">
             <h2>Money recovery and profit</h2>
-            <button type="button" onclick="refreshBusiness()">Refresh</button>
+            <button type="button" onclick="refreshBusiness()" data-telemetry-control="Refresh">Refresh</button>
           </div>
           <div id="businessMetrics" class="metrics"></div>
           <p id="businessReview" class="msg"></p>
@@ -1052,16 +1052,16 @@
           <p class="hint">Preview expenses, partner transfers and assets. Income Record and projected snack sales are skipped.</p>
           <div class="row">
             <input id="businessWorkbook" type="file" accept=".xlsx" aria-label="Choose an Excel workbook" onchange="clearBusinessImport()">
-            <button type="button" onclick="previewBusinessImport(this)">Preview import</button>
-            <button type="button" id="businessCommit" class="primary" onclick="commitBusinessImport(this)" hidden>Import these records</button>
+            <button type="button" onclick="previewBusinessImport(this)" data-telemetry-control="Preview import">Preview import</button>
+            <button type="button" id="businessCommit" class="primary" onclick="commitBusinessImport(this)" hidden data-telemetry-control="Import these records">Import these records</button>
           </div>
           <p id="businessImportStatus" class="msg" role="status"></p>
           <div id="businessImportPreview"></div>
         </section>
         <div class="row business-record-nav" role="group" aria-label="Business record sections">
-          <button type="button" data-business-tab="expense" aria-pressed="true" onclick="selectBusinessSection('expense')">Expenses</button>
-          <button type="button" data-business-tab="transfer" aria-pressed="false" onclick="selectBusinessSection('transfer')">Partner transfers</button>
-          <button type="button" data-business-tab="asset" aria-pressed="false" onclick="selectBusinessSection('asset')">Asset register</button>
+          <button type="button" data-business-tab="expense" aria-pressed="true" onclick="selectBusinessSection('expense')" data-telemetry-control="Expenses">Expenses</button>
+          <button type="button" data-business-tab="transfer" aria-pressed="false" onclick="selectBusinessSection('transfer')" data-telemetry-control="Partner transfers">Partner transfers</button>
+          <button type="button" data-business-tab="asset" aria-pressed="false" onclick="selectBusinessSection('asset')" data-telemetry-control="Asset register">Asset register</button>
         </div>
         <section class="panel" aria-label="Business records">
           <div class="top">
@@ -1076,12 +1076,12 @@
           <p id="businessRecordsStatus" role="status" class="msg"></p>
           <section id="businessExpenseSection">
             <div class="row business-bulk">
-              <button id="businessSelectAll" type="button" onclick="selectAllBusinessExpenses()">Select all matching</button>
-              <button id="businessClearSelection" type="button" onclick="clearBusinessSelection()">Clear selection</button>
+              <button id="businessSelectAll" type="button" onclick="selectAllBusinessExpenses()" data-telemetry-control="Select all matching">Select all matching</button>
+              <button id="businessClearSelection" type="button" onclick="clearBusinessSelection()" data-telemetry-control="Clear selection">Clear selection</button>
               <span id="businessSelectionCount" class="hint"></span>
               <label>Category <input id="businessBulkCategory" maxlength="100" placeholder="Keep current"></label>
               <label>Classification <select id="businessBulkClass"><option value="">Keep current</option><option value="investment">Setup &amp; investment</option><option value="operating">Recurring operations</option><option value="review">Needs review</option></select></label>
-              <button type="button" id="businessApplyClass" onclick="classifyBusinessSelection(this)">Apply to selected</button>
+              <button type="button" id="businessApplyClass" onclick="classifyBusinessSelection(this)" data-telemetry-control="Apply to selected">Apply to selected</button>
             </div>
             <div class="table-wrap"><table>
               <thead><tr><th><input id="businessSelectPage" type="checkbox" aria-label="Select expenses on this page" onchange="selectBusinessPage(this.checked)"></th><th>Date</th><th>Expense type</th><th>Description</th><th>Category</th><th>Classification</th><th>Paid by</th><th>Amount</th><th></th></tr></thead>
@@ -1097,13 +1097,13 @@
             <div class="table-wrap"><table><thead><tr><th>Asset ID</th><th>Asset</th><th>Location</th><th>Owner</th><th>Value</th><th></th></tr></thead><tbody id="businessAssetRows"></tbody></table></div>
           </section>
           <div class="row business-pagination">
-            <button type="button" id="businessPrev" onclick="loadBusinessRecords(businessPageNumber-1)">Previous</button>
+            <button type="button" id="businessPrev" onclick="loadBusinessRecords(businessPageNumber-1)" data-telemetry-control="Previous">Previous</button>
             <span id="businessPageLabel" class="hint"></span>
-            <button type="button" id="businessNext" onclick="loadBusinessRecords(businessPageNumber+1)">Next</button>
+            <button type="button" id="businessNext" onclick="loadBusinessRecords(businessPageNumber+1)" data-telemetry-control="Next">Next</button>
           </div>
         </section>
         <div class="row business-record-nav">
-          <button type="button" id="businessReset" class="danger" onclick="resetBusinessLedger(this)" hidden>Clear business data</button>
+          <button type="button" id="businessReset" class="danger" onclick="resetBusinessLedger(this)" hidden data-telemetry-control="Clear business data">Clear business data</button>
         </div>
         <dialog id="businessEditor">
           <form onsubmit="saveBusinessEntry(event)">
@@ -1122,7 +1122,7 @@
               <label data-business-field="asset">Location <input id="businessLocation"></label>
             </div>
             <p id="businessEditorStatus" class="msg" role="status"></p>
-            <div class="row"><button type="button" onclick="$('businessEditor').close()">Cancel</button><button id="businessSave" class="primary">Save</button></div>
+            <div class="row"><button type="button" onclick="$('businessEditor').close()" data-telemetry-control="Cancel">Cancel</button><button id="businessSave" class="primary" data-telemetry-control="Save">Save</button></div>
           </form>
         </dialog>
       </section>
@@ -1138,22 +1138,22 @@
             </div>
             <div class="row">
               <div class="analytics-periods" role="group" aria-label="Billing entries period">
-                <button type="button" data-consolidated-period="day" aria-pressed="true" onclick="setConsolidatedPeriod('day')">D</button>
-                <button type="button" data-consolidated-period="week" aria-pressed="false" onclick="setConsolidatedPeriod('week')">W</button>
-                <button type="button" data-consolidated-period="month" aria-pressed="false" onclick="setConsolidatedPeriod('month')">M</button>
-                <button type="button" data-consolidated-period="year" aria-pressed="false" onclick="setConsolidatedPeriod('year')">Y</button>
-                <button type="button" data-consolidated-period="custom" aria-pressed="false" onclick="setConsolidatedPeriod('custom')">Custom</button>
+                <button type="button" data-consolidated-period="day" aria-pressed="true" onclick="setConsolidatedPeriod('day')" data-telemetry-control="D">D</button>
+                <button type="button" data-consolidated-period="week" aria-pressed="false" onclick="setConsolidatedPeriod('week')" data-telemetry-control="W">W</button>
+                <button type="button" data-consolidated-period="month" aria-pressed="false" onclick="setConsolidatedPeriod('month')" data-telemetry-control="M">M</button>
+                <button type="button" data-consolidated-period="year" aria-pressed="false" onclick="setConsolidatedPeriod('year')" data-telemetry-control="Y">Y</button>
+                <button type="button" data-consolidated-period="custom" aria-pressed="false" onclick="setConsolidatedPeriod('custom')" data-telemetry-control="Custom">Custom</button>
               </div>
               <label>Anchor date
                 <input id="adminBillingAnchorDate" type="date" onchange="setConsolidatedAnchor(this.value)" />
               </label>
               <button id="syncBillingAdminButton" class="primary"
-                onclick="syncBillingNow('syncBillingAdminButton')">Sync PCs</button>
-              <button type="button" onclick="exportBillingExcel(this)">Download Excel</button>
-              <button type="button" onclick="uploadBillingExcel(this)">Upload Excel</button>
-              <button type="button" onclick="uploadBillingExcel(this,true)">Upload full billing history</button>
-              <button type="button" onclick="connectBillingDrive(this)">Connect Google Drive</button>
-              <button type="button" id="driveCredentialsButton" onclick="$('driveCredentialsFile').click()">Upload Google credentials</button>
+                onclick="syncBillingNow('syncBillingAdminButton')" data-telemetry-control="Sync PCs">Sync PCs</button>
+              <button type="button" onclick="exportBillingExcel(this)" data-telemetry-control="Download Excel">Download Excel</button>
+              <button type="button" onclick="uploadBillingExcel(this)" data-telemetry-control="Upload Excel">Upload Excel</button>
+              <button type="button" onclick="uploadBillingExcel(this,true)" data-telemetry-control="Upload full billing history">Upload full billing history</button>
+              <button type="button" onclick="connectBillingDrive(this)" data-telemetry-control="Connect Google Drive">Connect Google Drive</button>
+              <button type="button" id="driveCredentialsButton" onclick="$('driveCredentialsFile').click()" data-telemetry-control="Upload Google credentials">Upload Google credentials</button>
               <input type="file" id="driveCredentialsFile" accept=".json,application/json" onchange="uploadDriveCredentials(this)" hidden>
             </div>
           </div>
@@ -1200,7 +1200,7 @@
             <div class="row">
               <input id="historyDate" type="date" aria-label="Session history date"
                 onchange="loadHistory()" />
-              <button type="button" onclick="loadHistory()">Refresh history</button>
+              <button type="button" onclick="loadHistory()" data-telemetry-control="Refresh history">Refresh history</button>
               <select id="historyPC" aria-label="Filter history by system"
                 onchange="renderHistory()">
                 <option value>All systems</option>
@@ -1216,7 +1216,7 @@
               
             </div>
           </div>
-          <button id="reconcileHistory" type="button" onclick="reconcileOlderBills(this)">Reconcile older bills in current filter</button>
+          <button id="reconcileHistory" type="button" onclick="reconcileOlderBills(this)" data-telemetry-control="Reconcile older bills in current filter">Reconcile older bills in current filter</button>
           <small id="reconcileHistoryStatus" role="status"></small>
           <div class="table-wrap">
             <table>
@@ -1232,25 +1232,25 @@
         <h2>Force Sync</h2>
         <h3>Billing sync</h3>
         <div class="row">
-          <button onclick="startReconcile(false,false,1)">Check today</button>
-          <button onclick="startReconcile(false,false,2)">Check last 2 days</button>
-          <button onclick="startReconcile(false,false,7)">Check last 7 days</button>
-          <button onclick="startReconcile(false,false,60)">Check last 60 days</button>
-          <button onclick="startReconcile(true)">Check full history</button>
+          <button onclick="startReconcile(false,false,1)" data-telemetry-control="Check today">Check today</button>
+          <button onclick="startReconcile(false,false,2)" data-telemetry-control="Check last 2 days">Check last 2 days</button>
+          <button onclick="startReconcile(false,false,7)" data-telemetry-control="Check last 7 days">Check last 7 days</button>
+          <button onclick="startReconcile(false,false,60)" data-telemetry-control="Check last 60 days">Check last 60 days</button>
+          <button onclick="startReconcile(true)" data-telemetry-control="Check full history">Check full history</button>
         </div>
-        <div class="row"><p id="reconcileMessage" role="status"></p><button id="applyReconcile" class="primary" hidden onclick="repairReconcile()">Apply repairs to reachable PCs</button></div><div id="reconcileResults"></div><div id="reconcileConflicts"></div>
+        <div class="row"><p id="reconcileMessage" role="status"></p><button id="applyReconcile" class="primary" hidden onclick="repairReconcile()" data-telemetry-control="Apply repairs to reachable PCs">Apply repairs to reachable PCs</button></div><div id="reconcileResults"></div><div id="reconcileConflicts"></div>
         <section class="business-panel">
           <h3>Business sync</h3>
           <div class="row">
-            <button type="button" id="checkBusinessSync" onclick="startBusinessSync(false)">Check business records</button>
-            <button type="button" id="repairBusinessSync" class="primary" onclick="startBusinessSync(true)">Sync business records</button>
+            <button type="button" id="checkBusinessSync" onclick="startBusinessSync(false)" data-telemetry-control="Check business records">Check business records</button>
+            <button type="button" id="repairBusinessSync" class="primary" onclick="startBusinessSync(true)" data-telemetry-control="Sync business records">Sync business records</button>
           </div>
           <p id="businessSyncMessage" role="status"></p>
           <div id="businessSyncResults"></div>
         </section>
       </section>
       <section id="detail" hidden>
-        <button onclick="showDashboard()">← Dashboard</button>
+        <button onclick="showDashboard()" data-telemetry-control="← Dashboard">← Dashboard</button>
         <div class="layout" style="margin-top: 12px">
           <aside class="panel">
             <b>Systems</b>
@@ -1263,22 +1263,22 @@
                 <div id="pcAddress" class="status"></div>
               </div>
               <div>
-                <button onclick="openPC(true)">Edit</button>
-                <button class="danger" onclick="removePC()">Remove</button>
+                <button onclick="openPC(true)" data-telemetry-control="Edit">Edit</button>
+                <button class="danger" onclick="removePC()" data-telemetry-control="Remove">Remove</button>
               </div>
             </div>
             <div id="time" class="time">--:--:--</div>
             <div id="status" class="status">Connecting...</div>
             <div class="controls">
               <button class="primary"
-                onclick="callSelected('play')">Play</button>
-              <button onclick="callSelected('pause')">Pause</button>
-              <button onclick="callSelected('reset')">Reset</button>
-              <button onclick="callSelected('dismiss')">Dismiss alert</button>
+                onclick="callSelected('play')" data-telemetry-control="Play">Play</button>
+              <button onclick="callSelected('pause')" data-telemetry-control="Pause">Pause</button>
+              <button onclick="callSelected('reset')" data-telemetry-control="Reset">Reset</button>
+              <button onclick="callSelected('dismiss')" data-telemetry-control="Dismiss alert">Dismiss alert</button>
               <button title="Show TIME UP"
-                onclick="callSelected('show')">Show</button>
+                onclick="callSelected('show')" data-telemetry-control="Show">Show</button>
               <button title="Hide TIME UP"
-                onclick="callSelected('hide')">Hide</button>
+                onclick="callSelected('hide')" data-telemetry-control="Hide">Hide</button>
             </div>
             <div id="detailSpecialCommands" class="special-commands"
               hidden></div>
@@ -1292,9 +1292,9 @@
                     placeholder="Minutes" />
                   <input id="detailSeconds" type="number" min="0" value="0"
                     placeholder="Seconds" />
-                  <button class="primary" onclick="detailSet(true)">Set &
+                  <button class="primary" onclick="detailSet(true)" data-telemetry-control="Set &amp; Play">Set &
                     Play</button>
-                  <button onclick="detailSet(false)">Set</button>
+                  <button onclick="detailSet(false)" data-telemetry-control="Set">Set</button>
                 </div>
               </div>
               <div class="detail-card">
@@ -1307,7 +1307,7 @@
                     <option value="60" selected>Minutes</option>
                     <option value="1">Seconds</option>
                   </select>
-                  <button onclick="detailAdjust()">Apply</button>
+                  <button onclick="detailAdjust()" data-telemetry-control="Apply">Apply</button>
                 </div>
               </div>
               <div id="overlayControls" class="detail-card">
@@ -1318,13 +1318,13 @@
                   <input id="detailY" type="number" min="0" value="10"
                     placeholder="Y" />
                   <button
-                    onclick="callSelected('position',{x:Number($('detailX').value),y:Number($('detailY').value)})">
+                    onclick="callSelected('position',{x:Number($('detailX').value),y:Number($('detailY').value)})" data-telemetry-control="Move">
                     Move
                   </button>
-                  <button onclick="callSelected('drag',{enabled:true})">Enable
+                  <button onclick="callSelected('drag',{enabled:true})" data-telemetry-control="Enable drag">Enable
                     drag</button>
                   <button
-                    onclick="callSelected('drag',{enabled:false})">Click-through</button>
+                    onclick="callSelected('drag',{enabled:false})" data-telemetry-control="Click-through">Click-through</button>
                 </div>
               </div>
             </div>
@@ -1339,7 +1339,7 @@
           <label id="systemNameField">Name <input id="systemName"></label>
           <div id="systemAdvancedFields"></div>
           <div id="systemConfigTimers"></div>
-          <button id="systemConfigSave" class="primary" type="submit">Save configuration</button>
+          <button id="systemConfigSave" class="primary" type="submit" data-telemetry-control="Save configuration">Save configuration</button>
         </form>
       </section>
 
@@ -1351,9 +1351,9 @@
         <div style="overflow-x:auto"><table id="rateTable"><thead><tr><th>PC type</th><th>Category</th><th>First player ₹/min</th><th>Each extra player ₹/min</th><th>Discount ₹ per full hour</th><th></th></tr></thead><tbody id="priceRules"></tbody></table></div>
         <small>A full hour earns one discount for the session. Existing tier prices stay in effect until you change their rates.</small>
         <div class="row">
-          <button type="button" onclick="addRule()">Add category</button>
-          <button type="button" onclick="savePrices(false)">Save prices</button>
-          <button type="button" onclick="savePrices(true)">Save and distribute prices</button>
+          <button type="button" onclick="addRule()" data-telemetry-control="Add category">Add category</button>
+          <button type="button" onclick="savePrices(false)" data-telemetry-control="Save prices">Save prices</button>
+          <button type="button" onclick="savePrices(true)" data-telemetry-control="Save and distribute prices">Save and distribute prices</button>
         </div>
         <label><input type="checkbox" id="autoPaid" checked> Mark the final bill as paid on Close</label>
         <p id="priceStatus" role="status"></p>
@@ -1364,7 +1364,7 @@
       <label>Node password <input type="password" id="proxyPassword" required autocomplete="current-password"></label>
       <label id="proxyRememberField"><input type="checkbox" id="proxyRemember" checked> Remember proxy login for 30 days</label>
       <label id="proxyNewField" hidden>New password <input type="password" id="proxyNew" maxlength="256" autocomplete="new-password"></label>
-      <p role="status" id="proxyMessage"></p><div class="row"><button type="button" onclick="$('proxyDialog').close()">Cancel</button><button class="primary">Save</button></div>
+      <p role="status" id="proxyMessage"></p><div class="row"><button type="button" onclick="$('proxyDialog').close()" data-telemetry-control="Cancel">Cancel</button><button class="primary" data-telemetry-control="Save">Save</button></div>
     </form></dialog>
     <dialog id="pollingDialog" aria-labelledby="pollingTitle">
       <form onsubmit="saveSettings(event)">
@@ -1373,8 +1373,8 @@
         <input id="pollInterval" type="number" min="1" max="300" step="1" required>
         <p id="settingsMessage" role="status"></p>
         <div class="row">
-          <button type="button" onclick="$('pollingDialog').close()">Cancel</button>
-          <button type="submit" class="primary">Save</button>
+          <button type="button" onclick="$('pollingDialog').close()" data-telemetry-control="Cancel">Cancel</button>
+          <button type="submit" class="primary" data-telemetry-control="Save">Save</button>
         </div>
       </form>
     </dialog>
@@ -1400,11 +1400,11 @@
         </div>
         <p id="billEditorStatus" class="msg" role="status"></p>
         <div class="row">
-          <button type="button" onclick="recordOfflineDecision('close')">Close offline</button>
-          <button type="button" class="danger" onclick="recordOfflineDecision('delete')">Remove offline</button>
-          <button type="button" class="danger" onclick="removeEditedBill(this)">Remove</button>
-          <button type="button" onclick="$('billEditor').close()">Cancel</button>
-          <button id="billEditorSave" class="primary" type="submit">Save bill</button>
+          <button type="button" onclick="recordOfflineDecision('close')" data-telemetry-control="Close offline">Close offline</button>
+          <button type="button" class="danger" onclick="recordOfflineDecision('delete')" data-telemetry-control="Remove offline">Remove offline</button>
+          <button type="button" class="danger" onclick="removeEditedBill(this)" data-telemetry-control="Remove">Remove</button>
+          <button type="button" onclick="$('billEditor').close()" data-telemetry-control="Cancel">Cancel</button>
+          <button id="billEditorSave" class="primary" type="submit" data-telemetry-control="Save bill">Save bill</button>
         </div>
       </form>
     </dialog>
@@ -1423,8 +1423,8 @@
         <input id="uiPort" type="number" min="1" max="65535"
           placeholder="Default" style="width: 100%" />
         <div class="row" style="justify-content: flex-end; margin-top: 18px">
-          <button type="button" onclick="pcDialog.close()">Cancel</button>
-          <button class="primary" type="submit">Save</button>
+          <button type="button" onclick="pcDialog.close()" data-telemetry-control="Cancel">Cancel</button>
+          <button class="primary" type="submit" data-telemetry-control="Save">Save</button>
         </div>
       </form>
     </dialog>
@@ -1742,17 +1742,29 @@
         return authenticated;
       }
       async function request(path, options = {}) {
-        const management=path.startsWith("/api/")&&!path.startsWith("/api/proxy/");
-        const r = management ? await fetchLANFirst(path,options) : await fetch(path,{cache:"no-store",...options});
-        if ((management && r.headers.get("X-Timer-Login")==="required") ||
-            (path.startsWith("/api/proxy/relay/") && r.status===401)) promptForProxy();
-        const type=r.headers.get("content-type")||"", body=await r.text();
-        let data;
-        try {data=JSON.parse(body);} catch {}
-        if(r.status===401 && !path.startsWith("/api/proxy/login") && !path.startsWith("/api/proxy/password")) $("proxyState").textContent="Sign in";
-        if (!r.ok) throw Object.assign(new Error(data?.error||data?.message||body.slice(0,256)||"HTTP "+r.status),{status:r.status});
-        if (!type.includes("json")||data===undefined) throw new Error("Unexpected response content type or invalid JSON");
-        return data;
+        const observe = globalThis.reportFloatingTimerRequest;
+        const started = observe ? performance.now() : 0;
+        let outcome = "network_error";
+        try {
+          const management=path.startsWith("/api/")&&!path.startsWith("/api/proxy/");
+          const r = management ? await fetchLANFirst(path,options) : await fetch(path,{cache:"no-store",...options});
+          outcome = Math.floor(r.status/100)+"xx";
+          if ((management && r.headers.get("X-Timer-Login")==="required") ||
+              (path.startsWith("/api/proxy/relay/") && r.status===401)) promptForProxy();
+          const type=r.headers.get("content-type")||"", body=await r.text();
+          let data;
+          try {data=JSON.parse(body);} catch {}
+          if(r.status===401 && !path.startsWith("/api/proxy/login") && !path.startsWith("/api/proxy/password")) $("proxyState").textContent="Sign in";
+          if (!r.ok) throw Object.assign(new Error(data?.error||data?.message||body.slice(0,256)||"HTTP "+r.status),{status:r.status});
+          if (!type.includes("json")||data===undefined) throw new Error("Unexpected response content type or invalid JSON");
+          return data;
+        } catch(error) {
+          if (error.name === "AbortError") outcome = "cancelled";
+          else if (outcome === "2xx") outcome = "invalid_response";
+          throw error;
+        } finally {
+          if (observe) observe(path,options.method || "GET",performance.now()-started,outcome);
+        }
       }
       function esc(v) {
         return String(v).replace(
@@ -2200,6 +2212,7 @@
         } finally {button.disabled = false;}
       }
       function showPage(page) {
+        globalThis.reportFloatingTimerPage?.(page);
         for (const id of ["dashboard", "detail", "billingReports", "adminBilling", "businessPage", "settingsPage", "reconcilePage"]) {
           $(id).hidden = id !== page;
         }
@@ -4640,7 +4653,7 @@
         const options = [["-5 min","-5","60"],["+5 min","+5","60"],["+15 min", "+15", "60"], ["+30 min", "+30", "60"], ["+1 hr", "+1", "3600"]];
         return `<div class="quick-add">
           ${options.map(([label, value, unit]) =>
-            `<button type="button" class="timer-extension" data-pc="${id}" aria-pressed="false"
+            `<button type="button" class="timer-extension" data-telemetry-control="${label}" data-pc="${id}" aria-pressed="false"
               onclick="quickFill(this, ${arg}, ${argument(value)}, ${argument(unit)})">${label}</button>`).join("")}
         </div>`;
       }
@@ -4870,6 +4883,7 @@
       <p>HTTP payload handled by this server since startup. The connection and feature tables break down the same traffic. Each leg of a proxy request is counted separately.</p>
       <p id="traffic-summary" role="status"></p>
       <button type="button" id="traffic-refresh">Refresh</button>
+      <p><a href="https://granddaffodil393.grafana.net/public-dashboards/76bf63af37e942ee87ebb72b4410fbf9" target="_blank" rel="noopener noreferrer">Open public UI usage dashboard</a></p>
       <div class="traffic-table"><table>
         <caption>By connection</caption>
         <thead><tr><th scope="col">Connection</th><th scope="col">Requests</th><th scope="col">Received</th><th scope="col">Sent</th></tr></thead>
@@ -4998,6 +5012,7 @@
                 if (message.attachment) {
                   const download = document.createElement("button");
                   download.type = "button";
+                  download.setAttribute("data-chat-attachment","");
                   download.textContent = "Download "+message.attachment.name;
                   download.addEventListener("click",() => void downloadAttachment(message.attachment));
                   row.append(download);
@@ -5121,6 +5136,152 @@
         }
         byID("traffic-launcher").addEventListener("click",() => {closeNavMenus(); traffic.showModal(); void refreshTraffic();});
         trafficRefresh.addEventListener("click",() => void refreshTraffic());
+      })();
+    </script>
+    <script>
+      (() => {
+        const collector = "__GRAFANA_TELEMETRY__";
+        if (!collector.startsWith("https://faro-collector-")) return;
+        let page = "";
+        let pending = [];
+        let scheduled = 0;
+        const sessionID = Array.from(crypto.getRandomValues(new Uint8Array(16)), value => value.toString(16).padStart(2,"0")).join("");
+        const meta = {
+          sdk:{name:"floatingtimer-faro-transport",version:"1.0.0"},
+          app:{name:"FloatingTimer",version:"__FARO_APP_VERSION__",environment:location.hostname === "localhost" || location.hostname === "127.0.0.1" ? "local" : "production"},
+          session:{id:sessionID}
+        };
+        function flush() {
+          clearTimeout(scheduled);
+          scheduled = 0;
+          if (!pending.length) return;
+          const events = pending;
+          pending = [];
+          fetch(collector, {
+            method:"POST", credentials:"omit", referrerPolicy:"no-referrer",
+            headers:{"Content-Type":"application/json","X-Faro-Session-Id":sessionID},
+            body:JSON.stringify({meta,events}), keepalive:true
+          }).catch(() => {});
+        }
+        function report(kind, name, milliseconds, outcome, extra = {}) {
+          const attributes = {feature:name,...extra};
+          if (Number.isFinite(milliseconds)) attributes.duration_ms = String(Math.round(milliseconds));
+          if (outcome) attributes.outcome = outcome;
+          pending.push({name:"floatingtimer_"+kind,domain:"floatingtimer",timestamp:new Date().toISOString(),attributes});
+          if (pending.length >= 25) flush();
+          else if (!scheduled) scheduled = setTimeout(flush,5000);
+        }
+        addEventListener("pagehide",flush);
+        globalThis.reportFloatingTimerPage = next => {
+          if (page === next) return;
+          if (page) report("flow", page + "/" + next);
+          page = next;
+          report("page", next);
+          step("ui_view","open");
+        };
+        const staticIDs = new Set(["customerNameSuggestions","metricOnline","metricRunning","metricPaused","metricOffline","metricTotal","metricRevenue","mobileMenuButton","mainNavigation","reconcileNav","refreshButton","falsePollingState","proxyState","dashboardStyle","themeUpload","themeStatus","traffic-launcher","timerUnitsState","discoverButton","pcSelection","activeCount","activePCs","cleanOfflineButton","discoveryStatus","dashboard","billingStatus","dashboardSearch","dashboardGroupFilter","customerSuggestionsStatus","dashboardGrid","noFilterMatch","snackAmount","snackPrices","snackSession","snackAdd","snackStatus","todayBillsSearch","billColumnChoices","selectedBillTotals","paySelected","removeSelected","todayPaymentStatus","todayBills","billingReports","analyticsCustomRange","analyticsStartDate","analyticsEndDate","analyticsCategory","analyticsPC","analyticsCustomer","billingAnalyticsStatus","analyticsThisMonth","analyticsLastMonth","analyticsRangeCollected","analyticsAverageDaily","analyticsRangeGame","analyticsRangeSnacks","analyticsRangeBilled","analyticsRangeOutstanding","analyticsRangeSessions","analyticsChartTitle","analyticsChartGrouping","analyticsDailyChart","analyticsCategoryRows","billingReportAnchorDate","syncBillingReportsButton","billingReportCustomRange","billingReportCustomStart","billingReportCustomEnd","billingReportStatus","reportCategory","reportPC","reportCustomer","reportSystems","reportSessions","reportCustomers","reportGameAmount","reportSnackAmount","reportBilled","reportRevenue","reportOutstanding","billingReportPCs","billingReportDevices","businessPage","businessExport","businessExportTemplate","businessMetrics","businessReview","businessStatus","businessSharedTotal","businessFundingTotal","businessPartners","businessSettlement","businessImportPanel","businessWorkbook","businessCommit","businessImportStatus","businessImportPreview","businessSearch","businessScopeField","businessScope","businessClassFilterField","businessClassFilter","businessLimit","businessCustomLimitField","businessCustomLimit","businessRecordsStatus","businessExpenseSection","businessSelectAll","businessClearSelection","businessSelectionCount","businessBulkCategory","businessBulkClass","businessApplyClass","businessSelectPage","businessRows","businessTransferSection","businessTransferRows","businessAssetSection","businessAssetRows","businessPrev","businessPageLabel","businessNext","businessReset","businessEditor","businessEditorTitle","businessDetail","businessEntryDate","businessAmount","businessPayerLabel","businessPayer","businessPayers","businessTo","businessCategory","businessClass","businessShared","businessAssetID","businessLocation","businessEditorStatus","businessSave","adminBilling","adminBillingPeriodLabel","adminBillingAnchorDate","syncBillingAdminButton","driveCredentialsButton","driveCredentialsFile","adminBillingCustomRange","adminBillingCustomStart","adminBillingCustomEnd","adminBillingStatus","billingExcelStatus","adminBillingCategory","adminBillingPC","adminBillingCustomer","adminBillingDevices","adminBillingEntries","historyDate","historyPC","historySearch","historyPayment","reconcileHistory","reconcileHistoryStatus","historyRows","reconcilePage","reconcileMessage","applyReconcile","reconcileResults","reconcileConflicts","checkBusinessSync","repairBusinessSync","businessSyncMessage","businessSyncResults","detail","pcs","pcName","pcAddress","time","status","detailSpecialCommands","detailHours","detailMinutes","detailSeconds","detailAdjust","detailUnit","overlayControls","detailX","detailY","msg","systemConfig","systemConfigStatus","systemConfigForm","systemCategoryField","systemCategory","assignedCategories","systemNameField","systemName","systemAdvancedFields","systemConfigTimers","systemConfigSave","settingsPage","settingsTitle","rateTable","priceRules","autoPaid","priceStatus","proxyDialog","proxyTitle","proxyPassword","proxyRememberField","proxyRemember","proxyNewField","proxyNew","proxyMessage","pollingDialog","pollingTitle","pollInterval","settingsMessage","billEditor","billEditorTitle","billCustomer","billPlayers","billSystem","billPCName","billCategory","billCategories","billStarted","billEndedField","billEnded","billPurchased","billAdditional","billSpent","billSnacks","billBilled","billPaid","billPaymentAt","billEditorStatus","billEditorSave","pcDialog","dialogTitle","pcNameLabel","name","address","pcUIPortLabel","uiPort","dashboard-tools","chat-launcher","chat-unread","traffic-dialog","traffic-title","traffic-summary","traffic-refresh","traffic-connections","traffic-features","traffic-rows","dashboard-chat","chat-title","chat-close","chat-name","chat-messages","chat-status","chat-form","chat-text","chat-attachment"]);
+        const fieldSelector = 'input:not([type=hidden]):not([type=password]),select,textarea';
+        const dynamicFields = [
+          [/^sf-start-/, "Start New Session"], [/^sf-save-/, "Save Session"], [/^sf-close-/, "Close Session"], [/^cv-/, "card-time"], [/^cf-/, "card-time-unit"],
+          [/^sf-customer-/, "card-customer"], [/^sf-players-/, "card-players"],
+          [/^sf-category-/, "card-category"], [/^sf-manual-/, "card-manual-amount"]
+        ];
+        const selector = 'button,a[href],summary,[role=button]';
+        const observedControls = fieldSelector+","+selector;
+        const buttonsSeen = new Set(), exposed = new Set(), focused = new Set(), edited = new Set();
+        let sequence = 0, previousStep = "";
+        function controlName(element) {
+          if (element.dataset.telemetryControl) return element.dataset.telemetryControl;
+          if (staticIDs.has(element.id)) return element.id.replace(/([a-z])([A-Z])/g,"$1 $2").replace(/-/g," ").toLowerCase();
+          for (const [pattern,name] of dynamicFields) if (pattern.test(element.id)) return name;
+          for (const attribute of ["onclick","onchange","oninput","onsubmit"]) {
+            const handler = element.getAttribute(attribute) || "";
+            const functionName = /^([A-Za-z][A-Za-z0-9]{1,48})\(/.exec(handler)?.[1];
+            if (!functionName) continue;
+            const fixedAction = /['"](play|pause|reset|dismiss|show|hide|close|expense|transfer|asset|day|week|month|year|custom)['"]/.exec(handler)?.[1];
+            const label = functionName.replace(/([a-z])([A-Z])/g,"$1 $2").toLowerCase();
+            return fixedAction ? label+" "+fixedAction : label;
+          }
+          if (element.hasAttribute("data-chat-attachment")) return "download-attachment";
+          const container = element.closest("[id]");
+          const scope = container && staticIDs.has(container.id) ? container.id : "other";
+          return scope+"-"+(element.type || element.tagName.toLowerCase());
+        }
+        function step(kind, name, outcome) {
+          const view = page || "dashboard";
+          const key = view+"/"+name;
+          report(kind, key, undefined, outcome, {step:String(++sequence)});
+          if (previousStep && previousStep !== key) report("ui_edge",previousStep+" → "+key);
+          previousStep = key;
+        }
+        const fieldObserver = new IntersectionObserver(entries => {
+          for (const entry of entries) if (entry.intersectionRatio >= 0.5) {
+            const key = (page || "dashboard")+"/"+controlName(entry.target);
+            if (entry.target.disabled) continue;
+            if (entry.target.matches(selector)) {
+              if (!buttonsSeen.has(key)) {
+                buttonsSeen.add(key);
+                report("ui_button_seen",key);
+              }
+              continue;
+            }
+            if (exposed.has(key)) continue;
+            exposed.add(key);
+            const toggle = ["checkbox","radio"].includes(entry.target.type);
+            report("ui_field_seen",key,undefined,toggle ? (entry.target.checked ? "checked" : "unchecked") : "visible");
+          }
+        }, {threshold:0.5});
+        function observeFields(root) {
+          if (root.matches?.(observedControls)) fieldObserver.observe(root);
+          root.querySelectorAll?.(observedControls).forEach(field => fieldObserver.observe(field));
+        }
+        observeFields(document);
+        new MutationObserver(records => {
+          for (const record of records) {
+            for (const node of record.removedNodes) {
+              if (node.matches?.(observedControls)) fieldObserver.unobserve(node);
+              node.querySelectorAll?.(observedControls).forEach(field => fieldObserver.unobserve(field));
+            }
+            for (const node of record.addedNodes) observeFields(node);
+          }
+        }).observe(document.body,{childList:true,subtree:true});
+        document.addEventListener("click",event => {
+          const control = event.target.closest?.(selector);
+          if (event.isTrusted && control && !control.disabled) step("ui_click",controlName(control));
+        },true);
+        document.addEventListener("focusin",event => {
+          const field = event.target;
+          if (!event.isTrusted || !field.matches?.(fieldSelector)) return;
+          const key = (page || "dashboard")+"/"+controlName(field);
+          if (focused.has(key)) return;
+          focused.add(key);
+          step("ui_field_focus",controlName(field));
+        },true);
+        document.addEventListener("input",event => {
+          const field = event.target;
+          if (!event.isTrusted || !field.matches?.('textarea,input:not([type]) ,input[type=text],input[type=search],input[type=number],input[type=email],input[type=tel],input[type=url]')) return;
+          const key = (page || "dashboard")+"/"+controlName(field);
+          if (edited.has(key)) return;
+          edited.add(key);
+          step("ui_field_edit",controlName(field));
+        },true);
+        document.addEventListener("change",event => {
+          const field = event.target;
+          if (!event.isTrusted || !field.matches?.(fieldSelector)) return;
+          if (["checkbox","radio"].includes(field.type)) step("ui_toggle",controlName(field),field.checked ? "checked" : "unchecked");
+          else if (field.matches("select")) step("ui_select",controlName(field));
+          else if (["date","time","month","file"].includes(field.type)) step("ui_field_edit",controlName(field));
+        },true);
+        document.addEventListener("submit",event => {
+          if (event.isTrusted) step("ui_submit",controlName(event.target));
+        },true);
+        addEventListener("error",event => { if (event instanceof ErrorEvent) report("error","script"); });
+        addEventListener("unhandledrejection",() => report("error","promise"));
+        addEventListener("load",() => {
+          if (!page) globalThis.reportFloatingTimerPage("dashboard");
+          const timing = performance.getEntriesByType("navigation")[0];
+          if (timing?.domInteractive > 0) report("navigation","load",Math.round(timing.domInteractive));
+        },{once:true});
       })();
     </script>
   </body>

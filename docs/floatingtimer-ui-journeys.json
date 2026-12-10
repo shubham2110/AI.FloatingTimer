@@ -1,0 +1,187 @@
+{
+  "uid": "floatingtimer-ui-journeys",
+  "title": "FloatingTimer UI Journeys",
+  "schemaVersion": 39,
+  "tags": [
+    "floatingtimer",
+    "ui-telemetry"
+  ],
+  "time": {
+    "from": "now-2d",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Pages opened",
+      "description": "Page openings reported by the browser.",
+      "type": "bargauge",
+      "datasource": {
+        "type": "loki",
+        "uid": "grafanacloud-logs"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "expr": "sum by (event_data_feature) (count_over_time({app_id=\"2567\",kind=\"event\"} |= \"floatingtimer_ui_view\" | logfmt | event_name=\"floatingtimer_ui_view\" [$__range]))",
+          "queryType": "instant",
+          "legendFormat": "{{event_data_feature}} {{event_data_outcome}}"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Page to page transitions",
+      "description": "Counts navigation between pages.",
+      "type": "bargauge",
+      "datasource": {
+        "type": "loki",
+        "uid": "grafanacloud-logs"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "expr": "sum by (event_data_feature) (count_over_time({app_id=\"2567\",kind=\"event\"} |= \"floatingtimer_flow\" | logfmt | event_name=\"floatingtimer_flow\" [$__range]))",
+          "queryType": "instant",
+          "legendFormat": "{{event_data_feature}} {{event_data_outcome}}"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "Common consecutive actions",
+      "description": "Shows which recognized action followed another within the same page load.",
+      "type": "bargauge",
+      "datasource": {
+        "type": "loki",
+        "uid": "grafanacloud-logs"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "expr": "sum by (event_data_feature) (count_over_time({app_id=\"2567\",kind=\"event\"} |= \"floatingtimer_ui_edge\" | logfmt | event_name=\"floatingtimer_ui_edge\" [$__range]))",
+          "queryType": "instant",
+          "legendFormat": "{{event_data_feature}} {{event_data_outcome}}"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "Recent ordered action events",
+      "description": "Filter by anonymous session in Explore to follow one journey. Step numbers give the order within a page load.",
+      "type": "logs",
+      "datasource": {
+        "type": "loki",
+        "uid": "grafanacloud-logs"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "expr": "{app_id=\"2567\",kind=\"event\"} |= \"floatingtimer_ui_\" | logfmt | event_data_step != \"\"",
+          "queryType": "range",
+          "legendFormat": "{{event_data_feature}} {{event_data_outcome}}"
+        }
+      ]
+    }
+  ]
+}

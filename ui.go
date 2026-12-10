@@ -169,7 +169,9 @@ func servePage(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
 	w.Header().Set("Pragma", "no-cache")
 	w.Header().Set("Expires", "0")
-	_, _ = io.WriteString(w, strings.Replace(pageHTML, "__DASHBOARD_VERSION__", dashboardVersion, 1))
+	page := strings.Replace(pageHTML, "__DASHBOARD_VERSION__", dashboardVersion, 1)
+	page = strings.Replace(page, "__GRAFANA_TELEMETRY__", faroCollectorURL, 1)
+	_, _ = io.WriteString(w, strings.Replace(page, "__FARO_APP_VERSION__", dashboardVersion, 1))
 }
 
 func readPC(r *http.Request) (PC, error) {
@@ -358,7 +360,7 @@ func handleRecord(w http.ResponseWriter, r *http.Request, id string) {
 	}
 }
 
-const dashboardVersion = "3.1.0"
+const dashboardVersion = "4.0.0"
 
 //go:embed ui.html
 var pageHTML string
